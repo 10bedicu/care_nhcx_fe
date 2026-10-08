@@ -61,7 +61,10 @@ import {
   hasResubmitIntent,
 } from "@/lib/resubmit-intent";
 import { createClaimFormSchema } from "./schema";
-import { deriveClaimOutcome } from "@/components/nhcx-encounter-tab/flow";
+import {
+  deriveClaimOutcome,
+  getFamilyWallet,
+} from "@/components/nhcx-encounter-tab/flow";
 import {
   CLAIM_DISCHARGE_DISPOSITION_STORE_KEY,
   CLAIM_TOTAL_EXCEEDS_WALLET_STORE_KEY,
@@ -1118,13 +1121,9 @@ const CreateClaimPage: FC<CreateClaimPageProps> = ({
   ]);
 
   const validationBalance = useMemo(() => {
-    const insurances = ceValidation?.latest_response?.insurances;
-    if (!insurances?.length) return null;
-    const primary = insurances.find((i) => i.is_primary) ?? insurances[0];
-    if (!primary?.balance) return null;
-    const available =
-      primary.balance.allowed.value - primary.balance.used.value;
-    return available >= 0 ? available : 0;
+    const wallet = getFamilyWallet(ceValidation?.latest_response?.insurances);
+    if (!wallet) return null;
+    return wallet.remaining >= 0 ? wallet.remaining : 0;
   }, [ceValidation]);
 
   const watchedItemsForTotal = useWatch({

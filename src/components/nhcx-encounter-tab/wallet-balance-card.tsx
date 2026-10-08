@@ -5,6 +5,7 @@ import { FC } from "react";
 import { cn, formatCurrency, toast } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { apis } from "@/apis";
+import { getFamilyWallet } from "./flow";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface WalletBalanceCardProps {
@@ -41,26 +42,21 @@ export const WalletBalanceCard: FC<WalletBalanceCardProps> = ({
 
   const response = request.latest_response;
   const insurances = response?.insurances ?? [];
-  const primary = insurances.find((e) => e.is_primary) ?? insurances[0];
 
   const isAwaiting =
     !response ||
     response.outcome === "queued" ||
     response.outcome === "partial";
   const isError = response?.outcome === "error";
-  const hasBalance = !!primary?.balance;
+  const wallet = getFamilyWallet(insurances);
+  const hasBalance = !!wallet;
 
   const canRefresh = (request.insurance?.length ?? 0) > 0;
   const isRefreshing = isSubmitting || isAwaiting;
 
-  // Family wallet is shared: the allowed limit is per-family (take the primary
-  // member's allowed) while used is summed across all members.
-  const familyAllowed = primary?.balance?.allowed.value ?? 0;
-  const familyUsed = insurances.reduce(
-    (sum, e) => sum + (e.balance?.used.value ?? 0),
-    0,
-  );
-  const remaining = familyAllowed - familyUsed;
+  const familyAllowed = wallet?.allowed ?? 0;
+  const familyUsed = wallet?.used ?? 0;
+  const remaining = wallet?.remaining ?? 0;
   const isLow = hasBalance && remaining < familyAllowed * 0.2;
 
   const lastChecked =

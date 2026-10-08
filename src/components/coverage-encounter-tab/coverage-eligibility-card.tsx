@@ -37,6 +37,7 @@ import {
   EligibilityProcedure,
   InsuranceEntry,
 } from "@/types/coverage_eligibility";
+import { getFamilyWallet } from "@/components/nhcx-encounter-tab/flow";
 import { FC, ReactNode, useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -530,17 +531,15 @@ function ValidationView({
   insurances: InsuranceEntry[];
   disposition: string | null;
 }) {
-  const familyAllowed = insurances[0]?.balance?.allowed.value ?? 0;
-  const familyUsed = insurances.reduce(
-    (sum, e) => sum + (e.balance?.used.value ?? 0),
-    0
-  );
-  const familyRemaining = familyAllowed - familyUsed;
+  const wallet = getFamilyWallet(insurances);
+  const familyAllowed = wallet?.allowed ?? 0;
+  const familyUsed = wallet?.used ?? 0;
+  const familyRemaining = wallet?.remaining ?? 0;
   const isLow = familyRemaining < familyAllowed * 0.2;
 
   return (
     <div className="space-y-4">
-      {insurances[0]?.balance && (
+      {wallet && (
         <div className="rounded-xl border-2 border-blue-200 bg-blue-50 p-4 space-y-3">
           <div className="flex items-center gap-2">
             <WalletIcon className="w-5 h-5 text-blue-600" />

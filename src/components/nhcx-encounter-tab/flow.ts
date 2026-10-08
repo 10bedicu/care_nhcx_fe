@@ -1,11 +1,9 @@
 import {
   CoverageEligibilityRequest,
   CoverageEligibilityRequestPurposeChoice,
+  InsuranceEntry,
 } from "@/types/coverage_eligibility";
-import {
-  FlowAnchor,
-  PrerequisitePhase,
-} from "./flow-prerequisites";
+import { FlowAnchor, PrerequisitePhase } from "./flow-prerequisites";
 
 import { Claim } from "@/types/claim";
 import { EncounterStatus } from "@/types/encounter";
@@ -27,7 +25,7 @@ export type ValidationOutcome =
   | { kind: "no-balance"; message: string };
 
 export function deriveValidationOutcome(
-  request: CoverageEligibilityRequest
+  request: CoverageEligibilityRequest,
 ): ValidationOutcome {
   const response = request.latest_response;
   if (!response) return { kind: "pending" };
@@ -48,28 +46,26 @@ export function deriveValidationOutcome(
     };
   }
 
-  if (primary.balance) {
-    const remaining = primary.balance.allowed.value - primary.balance.used.value;
-    if (remaining <= 0) {
-      return {
-        kind: "no-balance",
-        message:
-          "Wallet balance is exhausted for this patient. No further actions can be performed.",
-      };
-    }
+  const wallet = getFamilyWallet(insurances);
+  if (wallet && wallet.remaining <= 0) {
+    return {
+      kind: "no-balance",
+      message:
+        "Wallet balance is exhausted for this patient. No further actions can be performed.",
+    };
   }
 
   return { kind: "ok" };
 }
 
 export function hasValidationPurpose(
-  request: CoverageEligibilityRequest
+  request: CoverageEligibilityRequest,
 ): boolean {
   return request.purpose.includes("validation");
 }
 
 export function isAwaitingResponse(
-  request: CoverageEligibilityRequest
+  request: CoverageEligibilityRequest,
 ): boolean {
   if (request.dispatch_status === "pending") return false;
   const response = request.latest_response;
@@ -78,14 +74,14 @@ export function isAwaitingResponse(
 }
 
 export function hasAuthRequirementsPurpose(
-  request: CoverageEligibilityRequest
+  request: CoverageEligibilityRequest,
 ): boolean {
   return request.purpose.includes("auth-requirements");
 }
 
 export function isPrimaryPurpose(
   request: CoverageEligibilityRequest,
-  purpose: CoverageEligibilityRequestPurposeChoice
+  purpose: CoverageEligibilityRequestPurposeChoice,
 ): boolean {
   return request.purpose.length === 1 && request.purpose[0] === purpose;
 }
@@ -112,7 +108,7 @@ function sortClaimsByCreatedDesc(claims: Claim[]): Claim[] {
     .slice()
     .sort(
       (a, b) =>
-        new Date(b.created_date).getTime() - new Date(a.created_date).getTime()
+        new Date(b.created_date).getTime() - new Date(a.created_date).getTime(),
     );
 }
 
@@ -121,7 +117,7 @@ export function findLatestClaim(claims: Claim[]): Claim | undefined {
 }
 
 export function findLatestClaimWithSuccessfulResponse(
-  claims: Claim[]
+  claims: Claim[],
 ): Claim | undefined {
   return sortClaimsByCreatedDesc(claims).find(
     (claim) =>
@@ -308,8 +304,7 @@ export function buildTimeline(
   };
 
   const validationIndex = sorted.findIndex(
-    (entry) =>
-      entry.kind === "ce" && entry.record.id === latestValidationCe.id,
+    (entry) => entry.kind === "ce" && entry.record.id === latestValidationCe.id,
   );
 
   if (validationIndex === -1) {
@@ -321,11 +316,6 @@ export function buildTimeline(
   return withGate;
 }
 
-/**
- * Returns true when no follow-up Coverage Eligibility (validation) or claim
- * has been created after the supplied timeline record. Used to decide whether
- * a card should still show "next step" actions or just historical state.
- */
 export function isLatestRecord(
   timeline: TimelineRecord[],
   target: TimelineRecord,
@@ -347,24 +337,47 @@ export function isLatestRecord(
   return false;
 }
 
-export const DISPUTE_SHORTFALL_THRESHOLD_PERCENT = 20;
+export const DISPUTE_SHORTFALL_THRESHOLD_PERCENT = 0;
+
+export type FamilyWallet = {
+  allowed: number;
+  used: number;
+  remaining: number;
+};
+
+export function getFamilyWallet(
+  insurances: InsuranceEntry[] | null | undefined,
+): FamilyWallet | null {
+  const entries = insurances ?? [];
+  const primary = entries.find((e) => e.is_primary) ?? entries[0];
+  if (!primary?.balance) return null;
+
+  const reportedUsed = entries
+    .filter((entry) => entry.balance)
+    .map((entry) => entry.balance?.used.value ?? 0);
+
+  const usedIsFamilyTotal =
+    reportedUsed.length > 0 &&
+    reportedUsed.every((value) => value === reportedUsed[0]);
+
+  const used = usedIsFamilyTotal
+    ? reportedUsed[0]
+    : reportedUsed.reduce((sum, value) => sum + value, 0);
+  const allowed = primary.balance.allowed.value ?? 0;
+
+  return {
+    allowed,
+    used,
+    remaining: allowed - used,
+  };
+}
 
 export function getWalletRemaining(
   request: CoverageEligibilityRequest | undefined,
 ): number | null {
-  const response = request?.latest_response;
-  if (!response) return null;
-
-  const insurances = response.insurances ?? [];
-  const primary = insurances.find((e) => e.is_primary) ?? insurances[0];
-  if (!primary?.balance) return null;
-
-  const familyAllowed = primary.balance.allowed.value ?? 0;
-  const familyUsed = insurances.reduce(
-    (sum, e) => sum + (e.balance?.used.value ?? 0),
-    0,
+  return (
+    getFamilyWallet(request?.latest_response?.insurances)?.remaining ?? null
   );
-  return familyAllowed - familyUsed;
 }
 
 export function getClaimCopay(
