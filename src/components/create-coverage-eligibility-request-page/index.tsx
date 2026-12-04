@@ -7,7 +7,7 @@ import { Condition, ConditionCategory } from "@/types/condition";
 import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useFormState } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useQueryParams } from "raviger";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { AlertCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,7 @@ const CreateCoverageEligibilityRequestPage: FC<
 > = ({ facilityId, patientId, encounterId }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [queryParams] = useQueryParams();
+  const queryParams = useSearch({ strict: false }) as Record<string, unknown>;
 
   const lockedPurpose = useMemo(
     () => parsePurposeQueryParam(queryParams?.purpose),
@@ -233,9 +233,9 @@ const CreateCoverageEligibilityRequestPage: FC<
     mutationFn: apis.coverageEligibilityRequest.check,
     onSuccess: () => {
       toast.success("Coverage check submitted successfully");
-      navigate(
-        `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
-      );
+      navigate({
+        to: `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
+      });
     },
   });
 
@@ -342,9 +342,9 @@ const CreateCoverageEligibilityRequestPage: FC<
             type="button"
             variant="outline"
             onClick={() => {
-              navigate(
-                `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
-              );
+              navigate({
+                to: `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
+              });
             }}
           >
             Back to Encounter

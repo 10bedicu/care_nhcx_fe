@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Claim } from "@/types/claim";
 import { ClaimConsentStage } from "@/types/claim_consent";
 import { Encounter } from "@/types/encounter";
-import { Link } from "raviger";
+import { Link } from "@tanstack/react-router";
 import { Patient } from "@/types/patient";
 import { apis } from "@/apis";
 import { isEncounterDischarged } from "./flow";
@@ -187,7 +187,8 @@ export const CyclicalConsentPanel: FC<CyclicalConsentPanelProps> = ({
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <Link
-          href={`claims/new?use=claim&claim=${preAuth.id}&related=${preAuth.id}`}
+          to={`/facility/${encounter.facility.id}/patient/${patient.id}/encounter/${encounter.id}/claims/new`}
+          search={{ use: "claim", claim: preAuth.id, related: preAuth.id }}
         >
           <Button
             size="sm"

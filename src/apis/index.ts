@@ -534,10 +534,10 @@ export const apis = {
       },
     ) => {
       return await request<{ results: Coding[] }>(
-        `/api/v1/valueset/${system}/expand/`,
+        `/api/v1/valueset/expand_slug/`,
         {
           method: "POST",
-          body: JSON.stringify(body),
+          body: JSON.stringify({ ...body, slug: system }),
         },
       );
     },

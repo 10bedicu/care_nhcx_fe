@@ -7,7 +7,6 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-// TODO: Share sonner toast package with core.
 const defaultToastOptions = {
   position: "top-right" as ToasterProps["position"],
   richColors: true,

@@ -30,7 +30,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useNavigate, useQueryParams } from "raviger";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { AlertCircleIcon, ChevronDownIcon, WalletIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -569,7 +569,7 @@ const CreateClaimPage: FC<CreateClaimPageProps> = ({
 }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [queryParams] = useQueryParams();
+  const queryParams = useSearch({ strict: false }) as Record<string, unknown>;
 
   const lockedUse = useMemo(
     () => parseUseQueryParam(queryParams?.use),
@@ -1180,9 +1180,9 @@ const CreateClaimPage: FC<CreateClaimPageProps> = ({
     onSuccess: () => {
       toast.success("Claim submitted successfully");
       clearResubmitIntent(encounterId);
-      navigate(
-        `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
-      );
+      navigate({
+        to: `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
+      });
     },
   });
 
@@ -1454,9 +1454,9 @@ const CreateClaimPage: FC<CreateClaimPageProps> = ({
             type="button"
             variant="outline"
             onClick={() => {
-              navigate(
-                `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
-              );
+              navigate({
+                to: `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
+              });
             }}
           >
             Back to Encounter

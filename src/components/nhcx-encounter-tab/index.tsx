@@ -33,7 +33,7 @@ import { CyclicalConsentPanel } from "./cyclical-consent-panel";
 import { Encounter } from "@/types/encounter";
 import { FC } from "react";
 import { GlobalStoreProvider } from "@/hooks/use-global-store";
-import { Link } from "raviger";
+import { Link } from "@tanstack/react-router";
 import { Patient } from "@/types/patient";
 import { apis } from "@/apis";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,6 +47,7 @@ export type EncounterTabProps = {
 const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const encounterPath = `/facility/${encounter?.facility.id}/patient/${patient?.id}/encounter/${encounter?.id}`;
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -259,7 +260,7 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
                 Settings → General to link a health facility before proceeding.
               </p>
               <Link
-                href={`/facility/${encounter?.facility.id}/settings/general`}
+                to={`/facility/${encounter?.facility.id}/settings/general`}
               >
                 <Button variant="outline" size="sm">
                   Go to Settings
@@ -278,7 +279,7 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
                 Settings → General to create an NHCX provider before proceeding.
               </p>
               <Link
-                href={`/facility/${encounter?.facility.id}/settings/general`}
+                to={`/facility/${encounter?.facility.id}/settings/general`}
               >
                 <Button variant="outline" size="sm">
                   Go to Settings
@@ -333,7 +334,7 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
                         : "This encounter is missing a care team. Add one before raising a pre-authorisation or claim."}
                   </p>
                   <Link
-                    href={`/facility/${encounter?.facility.id}/patient/${patient?.id}/encounter/${encounter?.id}/updates`}
+                    to={`${encounterPath}/updates`}
                   >
                     <Button variant="outline" size="sm">
                       Update Encounter
@@ -384,7 +385,10 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
                         </p>
                       </div>
                     </div>
-                    <Link href="coverages/new?purpose=validation">
+                    <Link
+                      to={`${encounterPath}/coverages/new`}
+                      search={{ purpose: "validation" }}
+                    >
                       <Button size="lg" className="gap-2">
                         Check Coverage Balance
                         <ArrowRightIcon className="h-4 w-4" />
@@ -405,7 +409,10 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
                         on this encounter.
                       </p>
                       <div>
-                        <Link href="coverages/new?purpose=validation">
+                        <Link
+                          to={`${encounterPath}/coverages/new`}
+                          search={{ purpose: "validation" }}
+                        >
                           <Button variant="outline" size="sm">
                             Re-check Coverage Balance
                           </Button>
@@ -427,13 +434,16 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {flowPrerequisites.patientUpdateHref && (
-                          <Link href={flowPrerequisites.patientUpdateHref}>
+                          <Link to={flowPrerequisites.patientUpdateHref}>
                             <Button variant="outline" size="sm">
                               Update Patient Details
                             </Button>
                           </Link>
                         )}
-                        <Link href="coverages/new?purpose=validation">
+                        <Link
+                          to={`${encounterPath}/coverages/new`}
+                          search={{ purpose: "validation" }}
+                        >
                           <Button variant="outline" size="sm">
                             Re-check Coverage Balance
                           </Button>

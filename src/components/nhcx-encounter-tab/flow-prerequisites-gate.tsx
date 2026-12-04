@@ -3,7 +3,7 @@ import { ArrowRightIcon, CircleAlertIcon, ShieldXIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { FC } from "react";
-import { Link } from "raviger";
+import { Link } from "@tanstack/react-router";
 import { PrerequisiteGroupState } from "./flow-prerequisites";
 
 type FlowPrerequisitesGateProps = {
@@ -34,7 +34,7 @@ function PrerequisiteChecklist({
               <p className="text-xs text-gray-500">{item.description}</p>
             </div>
           </div>
-          <Link href={item.actionHref}>
+          <Link to={item.actionHref}>
             <Button variant="outline" size="sm" className="gap-1.5">
               {item.actionLabel}
               <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -64,7 +64,7 @@ export const FlowPrerequisitesGate: FC<FlowPrerequisitesGateProps> = ({
             The patient&apos;s date of birth is mandatory to determine PMJAY
             eligibility requirements. Update the patient record to continue.
           </p>
-          <Link href={patientUpdateHref}>
+          <Link to={patientUpdateHref}>
             <Button variant="destructive" size="sm" className="gap-1.5">
               Edit Patient
               <ArrowRightIcon className="h-3.5 w-3.5" />

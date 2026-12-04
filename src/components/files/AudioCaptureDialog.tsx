@@ -1,7 +1,6 @@
 import { CheckIcon, HistoryIcon, MicIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Link } from "raviger";
 import { toast } from "@/lib/utils";
 import { useTimer } from "@/hooks/use-timer";
 import { useTranslation } from "react-i18next";
@@ -128,13 +127,14 @@ export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
           <div className="text-secondary-200">
             {t("audio__allow_permission_helper")}{" "}
             {/* TODO: find a better link that supports all browsers */}
-            <Link
+            <a
               href="https://support.google.com/chrome/answer/2693767?hl=en&co=GENIE.Platform%3DAndroid"
               target="_blank"
+              rel="noopener noreferrer"
               className="text-blue-400 underline"
             >
               {t("audio__allow_permission_button")}
-            </Link>
+            </a>
           </div>
         </div>
       )}
