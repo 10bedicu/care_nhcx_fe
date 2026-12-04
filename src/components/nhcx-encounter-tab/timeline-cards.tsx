@@ -32,7 +32,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { cn, toast } from "@/lib/utils";
+import { toast } from "@/lib/utils";
 import {
   deriveClaimOutcome,
   deriveValidationOutcome,
@@ -146,8 +146,6 @@ interface MenuItem {
   to?: string;
   onClick?: () => void;
   destructive?: boolean;
-  disabled?: boolean;
-  tooltip?: string;
 }
 
 function PendingResponseBanner({ message }: { message: string }) {
@@ -215,40 +213,6 @@ function MoreActionsMenu({ items }: { items: MenuItem[] }) {
       <DropdownMenuContent align="end">
         {items.map((item, idx) => {
           const variant = item.destructive ? "destructive" : "default";
-          if (item.disabled) {
-            if (!item.tooltip) {
-              return (
-                <DropdownMenuItem key={idx} variant={variant} disabled>
-                  {item.icon}
-                  {item.label}
-                </DropdownMenuItem>
-              );
-            }
-            // A disabled item cannot be hovered for a tooltip, so the reason
-            // is a second line; only the action itself is dimmed.
-            return (
-              <DropdownMenuItem
-                key={idx}
-                variant={variant}
-                disabled
-                className="flex-col items-start gap-0.5 data-disabled:opacity-100"
-              >
-                <span className="flex items-center gap-2 opacity-50">
-                  {item.icon}
-                  {item.label}
-                </span>
-                <span
-                  className={cn(
-                    "max-w-56 text-xs text-muted-foreground",
-                    // lines the reason up with the label, past the icon
-                    !!item.icon && "pl-6",
-                  )}
-                >
-                  {item.tooltip}
-                </span>
-              </DropdownMenuItem>
-            );
-          }
           if (item.to) {
             return (
               <DropdownMenuItem key={idx} variant={variant} asChild>
@@ -502,6 +466,7 @@ interface ClaimTimelineCardProps extends BaseProps {
   latestCoverageEligibilityId?: string;
   latestClaimId?: string;
   latestSuccessfulClaimId?: string;
+  cancellablePreauthId?: string;
   encounterStatus: EncounterStatus;
   walletRemaining?: number | null;
 }
@@ -513,6 +478,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
   latestCoverageEligibilityId,
   latestClaimId,
   latestSuccessfulClaimId,
+  cancellablePreauthId,
   encounterStatus,
   walletRemaining = null,
 }) => {
@@ -616,18 +582,15 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
   let extraMenuItems: MenuItem[] = [];
   let headerBanner: ReactNode = null;
 
-  const preauthCancelDisabled = isEncounterDischarged(encounterStatus);
   const preauthCancelMenuItem: MenuItem | undefined =
-    isCurrent && isPreauth && outcome !== "cancelled"
+    isPreauth &&
+    outcome !== "cancelled" &&
+    (isCurrent || claim.id === cancellablePreauthId)
       ? {
           label: "Cancel Pre-Authorization",
           icon: <BanIcon />,
           onClick: () => setCancelOpen(true),
           destructive: true,
-          disabled: preauthCancelDisabled,
-          tooltip: preauthCancelDisabled
-            ? "Pre-authorization cannot be cancelled after the patient is discharged."
-            : undefined,
         }
       : undefined;
 
@@ -833,6 +796,8 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
         }
       }
     }
+  } else if (preauthCancelMenuItem) {
+    extraMenuItems = [preauthCancelMenuItem];
   }
 
   const footerActions = (

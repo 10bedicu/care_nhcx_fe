@@ -23,6 +23,7 @@ import {
 import {
   buildTimeline,
   deriveValidationOutcome,
+  findCancellablePreauth,
   findLatestClaim,
   findLatestClaimWithSuccessfulResponse,
   getWalletRemaining,
@@ -250,6 +251,7 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
     latestClaim?.status === "cancelled" ? undefined : latestClaim?.id;
   const latestSuccessfulClaimId =
     findLatestClaimWithSuccessfulResponse(encounterClaims)?.id;
+  const cancellablePreauthId = findCancellablePreauth(encounterClaims)?.id;
 
   const timeline = buildTimeline(manualCoverages, encounterClaims, {
     afterCeValidationSatisfied: afterCeValidation.isSatisfied,
@@ -529,6 +531,7 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
                         }
                         latestClaimId={latestClaimId}
                         latestSuccessfulClaimId={latestSuccessfulClaimId}
+                        cancellablePreauthId={cancellablePreauthId}
                         walletRemaining={walletRemaining}
                       />
                     );

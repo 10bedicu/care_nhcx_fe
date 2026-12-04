@@ -125,6 +125,30 @@ export function findLatestClaimWithSuccessfulResponse(
   );
 }
 
+/**
+ * The pre-authorisation that can still be cancelled, if any: the latest one the
+ * payer holds, until the payer accepts a claim raised after it (approved,
+ * acknowledged or rejected). Failed claim submissions do not count, so every
+ * later claim is checked rather than only the most recent one.
+ */
+export function findCancellablePreauth(claims: Claim[]): Claim | undefined {
+  for (const claim of sortClaimsByCreatedDesc(claims)) {
+    if (claim.use === "claim") {
+      if (hasSuccessfulPayerResponse(claim)) return undefined;
+      continue;
+    }
+    if (claim.use !== "preauthorization") continue;
+    if (claim.status === "cancelled") return undefined;
+    if (
+      claim.dispatch_status === "awaiting" ||
+      hasSuccessfulPayerResponse(claim)
+    ) {
+      return claim;
+    }
+  }
+  return undefined;
+}
+
 export function deriveClaimOutcome(claim: Claim): ClaimOutcome {
   if (claim.status === "cancelled") return "cancelled";
 
