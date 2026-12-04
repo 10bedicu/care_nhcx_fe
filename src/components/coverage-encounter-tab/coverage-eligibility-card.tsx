@@ -6,9 +6,9 @@ import {
   CheckCircle2Icon,
   CheckCircleIcon,
   ChevronDownIcon,
+  ClipboardIcon,
   ClipboardListIcon,
   ClockIcon,
-  ExternalLinkIcon,
   FileIcon,
   FileTextIcon,
   InfoIcon,
@@ -41,14 +41,16 @@ import { getFamilyWallet } from "@/components/nhcx-encounter-tab/flow";
 import { FC, ReactNode, useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { pickFocalPolicy, useFocalPlanId } from "@/hooks/use-plan-id";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Label } from "@/components/ui/label";
+import { Policy } from "@/types/policy";
 import { Separator } from "@/components/ui/separator";
+import { apis } from "@/apis";
+import { useQuery } from "@tanstack/react-query";
 
 const PURPOSE_LABEL: Record<CoverageEligibilityRequestPurposeChoice, string> =
   {
@@ -408,90 +410,78 @@ function RequiredDocuments({
   );
 }
 
+/**
+ * The payer returns the plan-level questionnaires on every procedure as well.
+ * Only the ones the plan attaches to the procedure's own benefit are mandatory,
+ * which is also how the claim form tells the two apart.
+ */
+function useItemLevelQuestionnaires(
+  procedure: EligibilityProcedure,
+  focalPolicy: Policy | undefined,
+) {
+  const hasQuestionnaires = procedure.required_questionnaires.length > 0;
+  const { planId } = useFocalPlanId(hasQuestionnaires ? focalPolicy : undefined);
+
+  const { data: benefit } = useQuery({
+    queryKey: ["insurancePlanBenefit", "lookup", planId, procedure.code],
+    queryFn: () =>
+      apis.insurancePlanBenefit.lookup({
+        insurance_plan: planId!,
+        type_code: procedure.code,
+      }),
+    enabled: Boolean(hasQuestionnaires && planId && procedure.code),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  return useMemo(() => {
+    if (!benefit) return [];
+    const itemLevelIds = new Set<string>();
+    for (const req of benefit.supporting_info_requirements) {
+      const fhirId = req.questionnaire?.fhir_id;
+      if (req.documentation_url && fhirId) itemLevelIds.add(fhirId);
+    }
+    return procedure.required_questionnaires.filter((q) =>
+      itemLevelIds.has(q.id),
+    );
+  }, [benefit, procedure.required_questionnaires]);
+}
+
 function RequiredQuestionnaires({
-  questionnaires,
+  procedure,
+  focalPolicy,
 }: {
-  questionnaires: EligibilityProcedure["required_questionnaires"];
+  procedure: EligibilityProcedure;
+  focalPolicy: Policy | undefined;
 }) {
-  const [filled, setFilled] = useState<Set<string>>(new Set());
+  const questionnaires = useItemLevelQuestionnaires(procedure, focalPolicy);
 
   if (!questionnaires.length) return null;
 
-  const toggleFilled = (id: string) => {
-    setFilled((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  const filledCount = filled.size;
-  const totalCount = questionnaires.length;
-  const allFilled = filledCount === totalCount;
-
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-sm font-medium">
-          <ClipboardListIcon className="size-4" aria-hidden="true" />
-          <span>Required Questionnaires</span>
-        </div>
-        <Badge variant={allFilled ? "green" : "amber"}>
-          {filledCount} of {totalCount} completed
+      <div className="flex items-center gap-1.5 text-sm font-medium">
+        <ClipboardListIcon className="size-4" aria-hidden="true" />
+        <span>Required Questionnaires</span>
+        <Badge variant="secondary" size="sm">
+          {questionnaires.length}
         </Badge>
       </div>
       <ul className="divide-y divide-border rounded-md border">
-        {questionnaires.map((q) => {
-          const isFilled = filled.has(q.id);
-          return (
-            <li
-              key={q.id}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2",
-                isFilled && "bg-muted/50"
-              )}
-            >
-              <Checkbox
-                id={`q-${q.id}`}
-                checked={isFilled}
-                onCheckedChange={() => toggleFilled(q.id)}
-              />
-              <Label
-                htmlFor={`q-${q.id}`}
-                className={cn(
-                  "min-w-0 flex-1 cursor-pointer leading-normal font-normal",
-                  isFilled && "text-muted-foreground line-through"
-                )}
-              >
-                {q.display}
-              </Label>
-              <a
-                href={q.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary underline underline-offset-2"
-                onClick={(e) => e.stopPropagation()}
-              >
-                Fill
-                <ExternalLinkIcon className="size-3" aria-hidden="true" />
-              </a>
-            </li>
-          );
-        })}
+        {questionnaires.map((q) => (
+          <li key={q.id} className="flex items-start gap-3 px-3 py-2">
+            <ClipboardIcon
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{q.display}</p>
+              <p className="font-mono text-xs text-muted-foreground">
+                {q.id}
+              </p>
+            </div>
+          </li>
+        ))}
       </ul>
-      {!allFilled && (
-        <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <InfoIcon
-            className="size-3.5 shrink-0 text-amber-600"
-            aria-hidden="true"
-          />
-          Complete all questionnaires before submitting pre-authorization
-        </p>
-      )}
     </div>
   );
 }
@@ -592,11 +582,13 @@ function BenefitsView({
   disposition,
   showQuestionnaires = false,
   patientOnly = false,
+  focalPolicy,
 }: {
   insurances: InsuranceEntry[];
   disposition: string | null;
   showQuestionnaires?: boolean;
   patientOnly?: boolean;
+  focalPolicy?: Policy;
 }) {
   const primaryInsurances = insurances.filter((e) => e.is_primary);
   const displayedInsurances =
@@ -638,7 +630,8 @@ function BenefitsView({
           <RequiredDocuments documents={item.required_documents} />
           {showQuestionnaires && (
             <RequiredQuestionnaires
-              questionnaires={item.required_questionnaires}
+              procedure={item}
+              focalPolicy={focalPolicy}
             />
           )}
         </div>
@@ -707,10 +700,12 @@ function PurposeResponseContent({
   purpose,
   insurances,
   disposition,
+  focalPolicy,
 }: {
   purpose: CoverageEligibilityRequestPurposeChoice;
   insurances: InsuranceEntry[];
   disposition: string | null;
+  focalPolicy?: Policy;
 }) {
   switch (purpose) {
     case "discovery":
@@ -730,6 +725,7 @@ function PurposeResponseContent({
           disposition={disposition}
           showQuestionnaires
           patientOnly
+          focalPolicy={focalPolicy}
         />
       );
   }
@@ -758,6 +754,7 @@ const CoverageEligibilityCard: FC<CoverageEligibilityCardProps> = ({
   const response = coverageEligibilityRequest.latest_response;
   const purposes = coverageEligibilityRequest.purpose;
   const isMultiPurpose = purposes.length > 1;
+  const focalPolicy = pickFocalPolicy(coverageEligibilityRequest.insurance);
 
   const renderResponseContent = () => {
     // Dispatch-level states take priority
@@ -812,6 +809,7 @@ const CoverageEligibilityCard: FC<CoverageEligibilityCardProps> = ({
               purpose={p}
               insurances={response.insurances!}
               disposition={response.disposition}
+              focalPolicy={focalPolicy}
             />
           </TabsContent>
         ))}
@@ -821,6 +819,7 @@ const CoverageEligibilityCard: FC<CoverageEligibilityCardProps> = ({
         purpose={purposes[0]}
         insurances={response.insurances}
         disposition={response.disposition}
+        focalPolicy={focalPolicy}
       />
     );
 
