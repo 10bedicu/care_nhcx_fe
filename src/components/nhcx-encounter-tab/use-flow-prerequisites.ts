@@ -50,6 +50,15 @@ export function useFlowPrerequisites(
     enabled: !!patientId && !!encounterId && !ageUnknown,
   });
 
+  const { data: attendantQuestionnaires } = useQuery({
+    queryKey: ["pmjay-questionnaire-by-slug", ATTENDANT_DETAILS_SLUG],
+    queryFn: () =>
+      apis.questionnaire.list({ slug: ATTENDANT_DETAILS_SLUG, limit: 1 }),
+    enabled: !!patientId && !!encounterId && !ageUnknown,
+    staleTime: 5 * 60 * 1000,
+  });
+  const attendantQuestionnaireId = attendantQuestionnaires?.results[0]?.id;
+
   const { data: childVerificationResponses, isLoading: isLoadingChild } =
     useQuery({
       queryKey: ["pmjay-child-verification-response", patientId],
@@ -82,6 +91,7 @@ export function useFlowPrerequisites(
         isLoadingAttendant,
         isLoadingChild,
         isLoadingAccount,
+        attendantQuestionnaireId,
       }),
     [
       encounter,
@@ -92,6 +102,7 @@ export function useFlowPrerequisites(
       isLoadingAttendant,
       isLoadingChild,
       isLoadingAccount,
+      attendantQuestionnaireId,
     ],
   );
 

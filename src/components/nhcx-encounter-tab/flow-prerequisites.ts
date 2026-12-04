@@ -233,11 +233,14 @@ export function buildPrerequisiteContext(
     isLoadingAttendant: boolean;
     isLoadingChild: boolean;
     isLoadingAccount: boolean;
+    attendantQuestionnaireId?: string;
   },
 ): PrerequisiteContext {
   const facilityId = encounter.facility.id;
   const patientId = patient.id;
   const encounterId = encounter.id;
+
+  const encounterQuestionnaireHref = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire`;
 
   const age = resolvePatientAge(patient);
   const ageUnknown = age === undefined;
@@ -260,7 +263,9 @@ export function buildPrerequisiteContext(
     isLoadingChild: data.isLoadingChild,
     isLoadingAccount: data.isLoadingAccount,
     patientUpdateHref: `/facility/${facilityId}/patient/${patientId}/update`,
-    attendantQuestionnaireHref: `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/${ATTENDANT_DETAILS_SLUG}`,
+    attendantQuestionnaireHref: data.attendantQuestionnaireId
+      ? `${encounterQuestionnaireHref}/${data.attendantQuestionnaireId}`
+      : encounterQuestionnaireHref,
     childVerificationQuestionnaireHref: `/facility/${facilityId}/patient/${patientId}/questionnaire`,
     accountLinkHref: `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`,
   };
