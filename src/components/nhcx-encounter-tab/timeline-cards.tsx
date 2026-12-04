@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/tooltip";
 import { toast } from "@/lib/utils";
 import {
+  DISCHARGE_SENT_MESSAGE,
   deriveClaimOutcome,
   deriveValidationOutcome,
   getApprovalShortfallPercent,
@@ -41,6 +42,7 @@ import {
   getReprocessDefaultAmount,
   hasAuthRequirementsPurpose,
   hasValidationPurpose,
+  isDischargeRequest,
   isEncounterDischarged,
   shouldOfferDispute,
 } from "./flow";
@@ -164,6 +166,29 @@ function ResponseErrorBanner({ message }: { message: string }) {
       <XCircleIcon aria-hidden="true" />
       <AlertTitle>Payer returned an error</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  );
+}
+
+function DischargeNotApprovedBanner({
+  queried,
+  note,
+}: {
+  queried: boolean;
+  note?: string | null;
+}) {
+  return (
+    <Alert variant="warning">
+      <AlertCircleIcon aria-hidden="true" />
+      <AlertTitle>
+        {queried
+          ? "The payer queried the discharge"
+          : "The payer rejected the discharge"}
+      </AlertTitle>
+      <AlertDescription>
+        {note?.trim() && <p className="wrap-anywhere">{note}</p>}
+        <p>The claim is raised once the payer approves the discharge.</p>
+      </AlertDescription>
     </Alert>
   );
 }
@@ -534,11 +559,13 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
 
   const submitMutation = useMutation({
     mutationFn: (id: string) => apis.claim.submit(id),
-    onSuccess: () => {
+    onSuccess: (submitted) => {
       toast.success(
-        claim.use === "preauthorization"
-          ? "Pre-authorization submitted"
-          : "Claim submitted",
+        isDischargeRequest(submitted)
+          ? DISCHARGE_SENT_MESSAGE
+          : claim.use === "preauthorization"
+            ? "Pre-authorization submitted"
+            : "Claim submitted",
       );
       queryClient.invalidateQueries({ queryKey: ["claims", encounterId] });
     },
@@ -549,15 +576,19 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
 
   const outcome = deriveClaimOutcome(claim);
   const isPreauth = claim.use === "preauthorization";
-  const isClaim = claim.use === "claim";
+  const isDischarge = isDischargeRequest(claim);
+  const isClaim = claim.use === "claim" && !isDischarge;
   const useLabel = isPreauth ? "Pre-Authorization" : "Claim";
   const isUnspecifiedOnly = isUnspecifiedProcedureOnly(claim.item ?? [], (it) =>
     isUnspecifiedProcedureCode(it.product_or_service?.code),
   );
   const dispatchStatus = claim.dispatch_status;
 
-  const copay = getClaimCopay(claim, walletRemaining);
-  const approvalShortfallPercent = getApprovalShortfallPercent(claim);
+  // Nothing is adjudicated on a discharge, so it has no copay or shortfall.
+  const copay = isDischarge ? null : getClaimCopay(claim, walletRemaining);
+  const approvalShortfallPercent = isDischarge
+    ? null
+    : getApprovalShortfallPercent(claim);
 
   const { data: claimTasks } = useQuery({
     queryKey: ["tasks", claim.id],
@@ -634,7 +665,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
     />
   );
 
-  if (isCurrent && (isPreauth || isClaim)) {
+  if (isCurrent && (isPreauth || isClaim || isDischarge)) {
     if (outcome === "cancelled") {
       if (isPreauth) {
         primaryActions = [
@@ -664,7 +695,9 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
           message={
             isPreauth
               ? "Waiting for the payer to adjudicate this pre-authorisation."
-              : "Waiting for the payer to adjudicate this claim."
+              : isDischarge
+                ? "Waiting for the payer to approve the discharge. The claim is raised automatically once it does."
+                : "Waiting for the payer to adjudicate this claim."
           }
         />
       );
@@ -748,6 +781,47 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
             <PendingResponseBanner message="The payer has acknowledged the request but has not yet returned a final adjudication." />
           );
           extraMenuItems = [...preauthResponseExtras];
+        }
+      } else if (isDischarge) {
+        const claimFormUrl = buildClaimNewUrl({
+          use: "claim",
+          coverageEligibilityId: latestCoverageEligibilityId,
+          ...claimRedirectParams,
+        });
+        if (outcome === "approved") {
+          // The claim is raised with the approval; this is only reached when
+          // that did not happen.
+          primaryActions = [
+            <ActionButton
+              key="claim"
+              to={claimFormUrl}
+              label="Proceed to Claim"
+              trailingIcon={<ArrowRightIcon />}
+            />,
+          ];
+        } else if (outcome === "rejected" || outcome === "queried") {
+          headerBanner = (
+            <DischargeNotApprovedBanner
+              queried={outcome === "queried"}
+              note={claim.latest_response?.disposition}
+            />
+          );
+          primaryActions = [
+            <ActionButton
+              key="resubmit"
+              to={claimFormUrl}
+              label={
+                outcome === "queried"
+                  ? "Respond to Query"
+                  : "Resubmit Discharge"
+              }
+              icon={<RotateCwIcon />}
+            />,
+          ];
+        } else {
+          headerBanner = (
+            <PendingResponseBanner message="The payer has acknowledged the discharge but has not yet answered it." />
+          );
         }
       } else if (isClaim) {
         if (outcome === "approved") {

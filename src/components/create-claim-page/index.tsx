@@ -81,8 +81,10 @@ import {
 } from "@/lib/resubmit-intent";
 import { createClaimFormSchema } from "./schema";
 import {
+  DISCHARGE_SENT_MESSAGE,
   deriveClaimOutcome,
   getFamilyWallet,
+  isDischargeRequest,
 } from "@/components/nhcx-encounter-tab/flow";
 import {
   CLAIM_DISCHARGE_DISPOSITION_STORE_KEY,
@@ -1196,8 +1198,12 @@ const CreateClaimPage: FC<CreateClaimPageProps> = ({
   const { mutate: submitClaim, isPending: submitClaimIsPending } = useMutation({
     mutationFn: ({ id, resubmit }: { id: string; resubmit?: boolean }) =>
       apis.claim.submit(id, { resubmit }),
-    onSuccess: () => {
-      toast.success("Claim submitted successfully");
+    onSuccess: (submitted) => {
+      toast.success(
+        isDischargeRequest(submitted)
+          ? DISCHARGE_SENT_MESSAGE
+          : "Claim submitted successfully",
+      );
       clearResubmitIntent(encounterId);
       navigate(
         `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
@@ -1325,13 +1331,19 @@ const CreateClaimPage: FC<CreateClaimPageProps> = ({
     }
   }
 
-  const relatedClaimResponse = relatedClaim?.latest_response;
+  // A queried discharge is answered from this form too, but the answer still
+  // relates to the pre-authorisation, so the query is read off the discharge.
+  const queriedClaim =
+    prefilledClaim && isDischargeRequest(prefilledClaim)
+      ? prefilledClaim
+      : relatedClaimId
+        ? relatedClaim
+        : undefined;
+  const relatedClaimResponse = queriedClaim?.latest_response;
   const showPayerQuery =
-    !!relatedClaimId &&
-    !!relatedClaim &&
-    deriveClaimOutcome(relatedClaim) === "queried";
+    !!queriedClaim && deriveClaimOutcome(queriedClaim) === "queried";
   const payerQueryContext: "preauthorization" | "claim" =
-    relatedClaim?.use === "claim" ? "claim" : "preauthorization";
+    queriedClaim?.use === "claim" ? "claim" : "preauthorization";
 
   const formUse = form.watch("use");
 

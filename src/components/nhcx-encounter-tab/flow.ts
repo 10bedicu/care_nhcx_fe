@@ -94,6 +94,35 @@ export type ClaimOutcome =
   | "queried"
   | "cancelled";
 
+const DISCHARGE_REQUEST_WORKFLOWS = ["14", "141"];
+
+const DISCHARGE_ANSWERS: Record<string, ClaimOutcome> = {
+  "261": "approved",
+  "262": "rejected",
+  "263": "queried",
+};
+
+/**
+ * A claim that went to the payer as the discharge. The payer takes a case's
+ * first claim only once it has approved the discharge, so the first claim
+ * goes out as one and the claim itself is raised from the approved discharge.
+ */
+export function isDischargeRequest(claim: Claim): boolean {
+  return DISCHARGE_REQUEST_WORKFLOWS.includes(claim.workflow_code ?? "");
+}
+
+export const DISCHARGE_SENT_MESSAGE =
+  "Discharge sent. The claim is raised once the payer approves it.";
+
+function adjudicationStatusCode(
+  response: Claim["latest_response"],
+): string | undefined {
+  const statusEntry = response?.adjudication?.find(
+    (a) => a.category?.coding?.[0]?.code === "status",
+  );
+  return statusEntry?.reason?.coding?.[0]?.code?.toLowerCase();
+}
+
 /** True when the payer returned a usable adjudication response (not a dispatch/submission failure). */
 export function hasSuccessfulPayerResponse(claim: Claim): boolean {
   if (claim.dispatch_status === "error") return false;
@@ -116,25 +145,33 @@ export function findLatestClaim(claims: Claim[]): Claim | undefined {
   return sortClaimsByCreatedDesc(claims)[0];
 }
 
+/**
+ * The claim a new submission relates to. A discharge is skipped: what follows
+ * it is still the case's first claim, which relates to the pre-authorisation.
+ */
 export function findLatestClaimWithSuccessfulResponse(
   claims: Claim[],
 ): Claim | undefined {
   return sortClaimsByCreatedDesc(claims).find(
     (claim) =>
-      claim.status !== "cancelled" && hasSuccessfulPayerResponse(claim),
+      claim.status !== "cancelled" &&
+      !isDischargeRequest(claim) &&
+      hasSuccessfulPayerResponse(claim),
   );
 }
 
 /**
  * The pre-authorisation that can still be cancelled, if any: the latest one the
  * payer holds, until the payer accepts a claim raised after it (approved,
- * acknowledged or rejected). Failed claim submissions do not count, so every
- * later claim is checked rather than only the most recent one.
+ * acknowledged or rejected). Failed claim submissions and discharges do not
+ * count, so every later claim is checked rather than only the most recent one.
  */
 export function findCancellablePreauth(claims: Claim[]): Claim | undefined {
   for (const claim of sortClaimsByCreatedDesc(claims)) {
     if (claim.use === "claim") {
-      if (hasSuccessfulPayerResponse(claim)) return undefined;
+      if (!isDischargeRequest(claim) && hasSuccessfulPayerResponse(claim)) {
+        return undefined;
+      }
       continue;
     }
     if (claim.use !== "preauthorization") continue;
@@ -155,10 +192,22 @@ export function deriveClaimOutcome(claim: Claim): ClaimOutcome {
   const response = claim.latest_response;
   if (!response) return "pending";
 
-  const statusEntry = response.adjudication?.find(
-    (a) => a.category?.coding?.[0]?.code === "status",
-  );
-  const adjCode = statusEntry?.reason?.coding?.[0]?.code?.toLowerCase();
+  const adjCode = adjudicationStatusCode(response);
+
+  // The answer to a discharge approves no amount, so it is read off the
+  // payer's workflow code rather than refined by amounts.
+  if (isDischargeRequest(claim)) {
+    const answer = DISCHARGE_ANSWERS[response.workflow_code ?? ""];
+    if (answer) return answer;
+    if (
+      adjCode === "approved" ||
+      adjCode === "queried" ||
+      adjCode === "rejected"
+    ) {
+      return adjCode;
+    }
+    return "pending";
+  }
 
   // "approved" reason — refine by comparing requested vs approved amounts.
   if (adjCode === "approved") {

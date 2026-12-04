@@ -176,6 +176,7 @@ export type ClaimResponse = {
   add_item?: ClaimResponseAddItem[];
   total?: ClaimResponseTotal[];
   error?: ClaimResponseErrorEntry[];
+  workflow_code?: string | null;
   created_date: string;
   modified_date?: string;
 };
@@ -202,6 +203,7 @@ export type Claim = {
   item: ClaimItem[];
   accident?: ClaimAccident;
   payee?: ClaimPayee;
+  workflow_code?: string | null;
   dispatch_status: "pending" | "awaiting" | "partial" | "complete" | "error";
   dispatched_at: string | null;
   dispatch_error: string;

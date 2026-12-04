@@ -40,6 +40,10 @@ import { Button } from "@/components/ui/button";
 import { Claim, ClaimPriorityChoice, ClaimResponse } from "@/types/claim";
 import ClaimNotificationSheet from "./claim-notification-sheet";
 import {
+  deriveClaimOutcome,
+  isDischargeRequest,
+} from "@/components/nhcx-encounter-tab/flow";
+import {
   itemStatusBadgeVariant,
   parseItemAdjudication,
   parseQueryNotes,
@@ -84,6 +88,15 @@ function getResponseStatus(claim: Claim): ResponseStatus {
   }
 
   if (!response) {
+    return { label: "Pending", variant: "amber" };
+  }
+
+  if (isDischargeRequest(claim)) {
+    const outcome = deriveClaimOutcome(claim);
+    if (outcome === "approved") return { label: "Approved", variant: "green" };
+    if (outcome === "queried") return { label: "Queried", variant: "amber" };
+    if (outcome === "rejected")
+      return { label: "Rejected", variant: "destructive" };
     return { label: "Pending", variant: "amber" };
   }
 
@@ -201,7 +214,12 @@ const ClaimCard: FC<ClaimCardProps> = ({
     );
   }, [response]);
 
-  const responseTypeLabel = response ? getResponseTypeLabel(response.use) : "";
+  const isDischarge = isDischargeRequest(claim);
+  const responseTypeLabel = !response
+    ? ""
+    : isDischarge
+      ? "Discharge"
+      : getResponseTypeLabel(response.use);
 
   const claimTypeDisplay = response?.type?.coding?.[0]?.display ?? null;
 
@@ -235,7 +253,9 @@ const ClaimCard: FC<ClaimCardProps> = ({
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <div className="flex min-w-0 flex-col gap-1">
-              <CardTitle className="capitalize">{claim.use}</CardTitle>
+              <CardTitle className="capitalize">
+                {isDischarge ? "discharge" : claim.use}
+              </CardTitle>
               <CardDescription className="text-xs">
                 <p className="wrap-anywhere">Claim ID: #{claim.id}</p>
                 <p className="wrap-anywhere">Flow ID: #{claim.claim_flow_id}</p>
