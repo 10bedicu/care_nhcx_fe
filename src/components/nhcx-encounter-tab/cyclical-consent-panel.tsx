@@ -1,18 +1,26 @@
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   ArrowRightIcon,
   CheckCircle2Icon,
   ClockIcon,
   FingerprintIcon,
   RepeatIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { FC, useMemo, useState } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { BiometricVerificationDialog } from "@/components/common/biometric-verification-dialog";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Claim } from "@/types/claim";
 import { ClaimConsentStage } from "@/types/claim_consent";
 import { Encounter } from "@/types/encounter";
-import { Link } from "raviger";
+import { HrefLink } from "@/lib/router";
 import { Patient } from "@/types/patient";
 import { apis } from "@/apis";
 import { isEncounterDischarged } from "./flow";
@@ -142,73 +150,86 @@ export const CyclicalConsentPanel: FC<CyclicalConsentPanelProps> = ({
   };
 
   return (
-    <div className="rounded-lg border border-primary/30 bg-primary/5 p-5 space-y-4">
-      <div className="flex items-start gap-3">
-        <div className="rounded-full bg-primary/10 p-2.5">
-          <RepeatIcon className="h-5 w-5 text-primary" />
+    <>
+      <Card className="flex flex-col gap-4 p-4">
+        <div className="flex items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <RepeatIcon className="size-5" aria-hidden="true" />
+          </div>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 className="text-base font-semibold">
+              Cyclical procedure: Cycle {cycleNumber}
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              A pre-authorization
+              {preAuthRef ? ` (ref ${preAuthRef})` : ""} raised on an earlier
+              cycle covers this encounter. Capture the biometric consent for
+              this cycle at check-in and check-out, then raise the final claim.
+            </p>
+          </div>
         </div>
-        <div className="space-y-0.5">
-          <h2 className="text-base font-semibold text-gray-900">
-            Cyclical procedure: Cycle {cycleNumber}
-          </h2>
-          <p className="text-sm text-gray-600">
-            A pre-authorization
-            {preAuthRef ? ` (ref ${preAuthRef})` : ""} raised on an earlier
-            cycle covers this encounter. Capture the biometric consent for this
-            cycle at check-in and check-out, then raise the final claim.
-          </p>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ConsentTile
+            label="Check-in consent"
+            capturedAt={checkIn?.created_date}
+            loading={checkInQuery.isFetching && !checkInQuery.data}
+            onCapture={() => setDialogStage("preauthorization")}
+            disabled={isNewCycleBlockedToday}
+          />
+          <ConsentTile
+            label="Check-out consent"
+            capturedAt={checkOut?.created_date}
+            loading={checkOutQuery.isFetching && !checkOutQuery.data}
+            onCapture={() => setDialogStage("claim")}
+            disabled={isNewCycleBlockedToday}
+          />
         </div>
-      </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <ConsentTile
-          label="Check-in consent"
-          capturedAt={checkIn?.created_date}
-          loading={checkInQuery.isFetching && !checkInQuery.data}
-          onCapture={() => setDialogStage("preauthorization")}
-          disabled={isNewCycleBlockedToday}
-        />
-        <ConsentTile
-          label="Check-out consent"
-          capturedAt={checkOut?.created_date}
-          loading={checkOutQuery.isFetching && !checkOutQuery.data}
-          onCapture={() => setDialogStage("claim")}
-          disabled={isNewCycleBlockedToday}
-        />
-      </div>
-
-      {isNewCycleBlockedToday && (
-        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-          A cycle&apos;s consent was already captured today. Only one cycle can
-          be captured per day — please capture this cycle&apos;s consent
-          tomorrow.
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        <Link
-          href={`claims/new?use=claim&claim=${preAuth.id}&related=${preAuth.id}`}
-        >
-          <Button
-            size="sm"
-            className="gap-2"
-            disabled={!patientDischarged}
-            title={
-              patientDischarged
-                ? undefined
-                : "The patient must be discharged before the final claim can be raised."
-            }
-          >
-            Proceed to Final Claim
-            <ArrowRightIcon className="h-4 w-4" />
-          </Button>
-        </Link>
-        {!patientDischarged && (
-          <span className="text-xs text-gray-500">
-            Discharge the patient to enable the final claim.
-          </span>
+        {isNewCycleBlockedToday && (
+          <Alert variant="warning">
+            <TriangleAlertIcon aria-hidden="true" />
+            <AlertDescription>
+              A cycle&apos;s consent was already captured today. Only one cycle
+              can be captured per day — please capture this cycle&apos;s
+              consent tomorrow.
+            </AlertDescription>
+          </Alert>
         )}
-      </div>
+
+        <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+          {!patientDischarged && (
+            <span className="text-xs text-muted-foreground">
+              Discharge the patient to enable the final claim.
+            </span>
+          )}
+          {patientDischarged ? (
+            <Button asChild size="sm">
+              <HrefLink
+                href={`claims/new?use=claim&claim=${preAuth.id}&related=${preAuth.id}`}
+              >
+                Proceed to Final Claim
+                <ArrowRightIcon />
+              </HrefLink>
+            </Button>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button size="sm" className="w-full" disabled>
+                    Proceed to Final Claim
+                    <ArrowRightIcon />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                The patient must be discharged before the final claim can be
+                raised.
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </div>
+      </Card>
 
       {dialogStage && payerId && (
         <BiometricVerificationDialog
@@ -227,7 +248,7 @@ export const CyclicalConsentPanel: FC<CyclicalConsentPanelProps> = ({
           }}
         />
       )}
-    </div>
+    </>
   );
 };
 
@@ -248,31 +269,37 @@ const ConsentTile: FC<ConsentTileProps> = ({
 }) => {
   const captured = !!capturedAt;
   return (
-    <div className="rounded-md border bg-white px-4 py-3 flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/50 px-3 py-2">
       <div className="min-w-0">
-        <p className="text-sm font-medium text-gray-900">{label}</p>
+        <p className="text-sm font-medium">{label}</p>
         {loading ? (
-          <p className="text-xs text-gray-400">Checking…</p>
+          <p className="text-xs text-muted-foreground">Checking…</p>
         ) : captured ? (
-          <p className="text-xs text-green-700 flex items-center gap-1">
-            <CheckCircle2Icon className="h-3.5 w-3.5 shrink-0" />
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+            <CheckCircle2Icon
+              className="size-3.5 shrink-0 text-green-600"
+              aria-hidden="true"
+            />
             Captured {new Date(capturedAt!).toLocaleString()}
           </p>
         ) : (
-          <p className="text-xs text-amber-700 flex items-center gap-1">
-            <ClockIcon className="h-3.5 w-3.5 shrink-0" />
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+            <ClockIcon
+              className="size-3.5 shrink-0 text-amber-600"
+              aria-hidden="true"
+            />
             Not captured yet
           </p>
         )}
       </div>
       <Button
         size="sm"
-        variant={captured ? "outline" : "default"}
-        className="gap-1.5 shrink-0"
+        variant={captured ? "outline" : "secondary"}
+        className="shrink-0"
         onClick={onCapture}
         disabled={disabled}
       >
-        <FingerprintIcon className="h-4 w-4" />
+        <FingerprintIcon />
         {captured ? "Recapture" : "Capture"}
       </Button>
     </div>

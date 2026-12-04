@@ -6,10 +6,10 @@ import {
   CheckCircle2Icon,
   CheckCircleIcon,
   ChevronDownIcon,
-  ChevronUpIcon,
   ClipboardListIcon,
   ClockIcon,
   ExternalLinkIcon,
+  FileIcon,
   FileTextIcon,
   InfoIcon,
   SendIcon,
@@ -22,7 +22,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -33,6 +32,7 @@ import {
 } from "@/components/ui/collapsible";
 import {
   CoverageEligibilityRequest,
+  CoverageEligibilityRequestPriorityChoice,
   CoverageEligibilityRequestPurposeChoice,
   EligibilityProcedure,
   InsuranceEntry,
@@ -42,10 +42,12 @@ import { FC, ReactNode, useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 
 const PURPOSE_LABEL: Record<CoverageEligibilityRequestPurposeChoice, string> =
@@ -100,20 +102,24 @@ function deriveStatus(request: CoverageEligibilityRequest): CardStatus {
   return "processing";
 }
 
-function StatusIcon({ status }: { status: CardStatus }) {
+function StatusIcon({
+  status,
+  className,
+}: {
+  status: CardStatus;
+  className?: string;
+}) {
   switch (status) {
     case "completed":
-      return <CheckCircleIcon className="w-4 h-4 text-green-500" />;
+      return <CheckCircleIcon className={className} aria-hidden="true" />;
     case "error":
     case "dispatch-error":
-      return <XCircleIcon className="w-4 h-4 text-red-500" />;
+      return <XCircleIcon className={className} aria-hidden="true" />;
     case "partial":
     case "processing":
-      return <ClockIcon className="w-4 h-4 text-blue-500 animate-pulse" />;
     case "not-submitted":
-      return <ClockIcon className="w-4 h-4 text-gray-400" />;
     case "pending":
-      return <ClockIcon className="w-4 h-4 text-yellow-500 animate-pulse" />;
+      return <ClockIcon className={className} aria-hidden="true" />;
   }
 }
 
@@ -127,14 +133,23 @@ const STATUS_LABEL: Record<CardStatus, string> = {
   pending: "Pending",
 };
 
-const STATUS_TEXT_COLOR: Record<CardStatus, string> = {
-  "not-submitted": "text-gray-500",
-  completed: "text-green-600",
-  error: "text-red-600",
-  "dispatch-error": "text-red-600",
-  processing: "text-blue-600",
-  partial: "text-orange-600",
-  pending: "text-yellow-600",
+const STATUS_BADGE_VARIANT: Record<CardStatus, BadgeVariant> = {
+  "not-submitted": "secondary",
+  completed: "green",
+  error: "destructive",
+  "dispatch-error": "destructive",
+  processing: "blue",
+  partial: "amber",
+  pending: "amber",
+};
+
+const PRIORITY_BADGE_VARIANT: Record<
+  CoverageEligibilityRequestPriorityChoice,
+  BadgeVariant
+> = {
+  stat: "destructive",
+  normal: "blue",
+  deferred: "secondary",
 };
 
 function DispositionBanner({
@@ -147,34 +162,20 @@ function DispositionBanner({
   if (!disposition) return null;
   const isActive = inforce !== false;
   return (
-    <Alert
-      className={cn(
-        "border",
-        isActive
-          ? "bg-green-50 border-green-200 text-green-800"
-          : "bg-red-50 border-red-200 text-red-800"
-      )}
-    >
+    <Alert variant={isActive ? "success" : "destructive"}>
       {isActive ? (
-        <CheckCircle2Icon className="h-4 w-4 text-green-600" />
+        <CheckCircle2Icon aria-hidden="true" />
       ) : (
-        <AlertCircleIcon className="h-4 w-4 text-red-600" />
+        <AlertCircleIcon aria-hidden="true" />
       )}
-      <AlertDescription className="font-medium">{disposition}</AlertDescription>
+      <AlertTitle>{disposition}</AlertTitle>
     </Alert>
   );
 }
 
 function InforceChip({ inforce }: { inforce: boolean }) {
   return (
-    <Badge
-      className={cn(
-        "text-xs font-medium",
-        inforce
-          ? "bg-green-100 text-green-700 border border-green-200"
-          : "bg-red-100 text-red-700 border border-red-200"
-      )}
-    >
+    <Badge variant={inforce ? "green" : "destructive"}>
       {inforce ? "Active" : "Inactive"}
     </Badge>
   );
@@ -195,39 +196,30 @@ function MemberCard({
   return (
     <div
       className={cn(
-        "rounded-lg border bg-white p-4 space-y-3",
-        entry.is_primary
-          ? "border-blue-300 ring-2 ring-blue-100 shadow-sm"
-          : "border-gray-200"
+        "flex flex-col gap-3 rounded-lg border bg-card p-4",
+        entry.is_primary && "border-primary/40"
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div
-            className={cn(
-              "flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center",
-              entry.is_primary ? "bg-blue-100" : "bg-gray-100"
-            )}
-          >
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
             <UserIcon
-              className={cn(
-                "w-4 h-4",
-                entry.is_primary ? "text-blue-600" : "text-gray-500"
-              )}
+              className="size-4 text-muted-foreground"
+              aria-hidden="true"
             />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-semibold text-sm text-gray-900 truncate">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="truncate text-sm font-semibold">
                 {entry.name ?? "Unknown Name"}
               </span>
               {entry.is_primary && (
-                <Badge className="text-xs bg-blue-100 text-blue-700 border border-blue-200">
+                <Badge variant="blue" size="sm">
                   Patient
                 </Badge>
               )}
             </div>
-            <div className="text-xs text-gray-500 flex items-center gap-2 flex-wrap mt-0.5">
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {entry.gender && (
                 <span className="capitalize">{entry.gender}</span>
               )}
@@ -241,23 +233,25 @@ function MemberCard({
       </div>
 
       {!entry.inforce && (
-        <div className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5">
-          <AlertTriangleIcon className="w-3.5 h-3.5 flex-shrink-0" />
-          <span>Policy is not active for this member</span>
-        </div>
+        <Alert variant="warning" className="px-3 py-2">
+          <AlertTriangleIcon aria-hidden="true" />
+          <AlertDescription>
+            Policy is not active for this member
+          </AlertDescription>
+        </Alert>
       )}
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-        <div>
-          <span className="text-gray-500">PMJAY ID</span>
-          <p className="font-mono font-medium text-gray-800 truncate">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">PMJAY ID</p>
+          <p className="truncate font-mono text-sm font-medium">
             {entry.pmjay_id}
           </p>
         </div>
         {entry.abha_id && (
-          <div>
-            <span className="text-gray-500">ABHA ID</span>
-            <p className="font-mono font-medium text-gray-800 truncate">
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground">ABHA ID</p>
+            <p className="truncate font-mono text-sm font-medium">
               {entry.abha_id}
             </p>
           </div>
@@ -268,17 +262,22 @@ function MemberCard({
         <>
           <Separator />
           <div className="flex items-start gap-2">
-            <ShieldCheckIcon className="w-4 h-4 text-gray-400 flex-shrink-0 mt-0.5" />
-            <div className="text-xs min-w-0">
+            <ShieldCheckIcon
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
               {entry.plan_name && (
-                <p className="font-medium text-gray-800">{entry.plan_name}</p>
+                <p className="text-sm font-medium">{entry.plan_name}</p>
               )}
               {entry.plan_id && (
-                <p className="text-gray-500 font-mono">{entry.plan_id}</p>
+                <p className="font-mono text-xs text-muted-foreground">
+                  {entry.plan_id}
+                </p>
               )}
               {entry.policy_period && (
-                <p className="text-gray-500 mt-0.5 flex items-center gap-1">
-                  <CalendarIcon className="w-3 h-3" />
+                <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                  <CalendarIcon className="size-3" aria-hidden="true" />
                   {formatDate(entry.policy_period.start)} →{" "}
                   {formatDate(entry.policy_period.end)}
                 </p>
@@ -292,39 +291,32 @@ function MemberCard({
       {showBalance && entry.balance && (
         <>
           <Separator />
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
-              <WalletIcon className="w-3.5 h-3.5" />
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <WalletIcon className="size-3.5" aria-hidden="true" />
               <span>Balance</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <div className="bg-gray-50 rounded-md p-2 text-center">
-                <p className="text-xs text-gray-500">Allowed</p>
-                <p className="text-sm font-semibold text-gray-800">
+              <div className="min-w-0 rounded-md bg-muted p-2 text-center">
+                <p className="text-xs text-muted-foreground">Allowed</p>
+                <p className="text-sm font-semibold wrap-anywhere">
                   {formatCurrency(entry.balance.allowed.value)}
                 </p>
               </div>
-              <div className="bg-gray-50 rounded-md p-2 text-center">
-                <p className="text-xs text-gray-500">Used</p>
-                <p className="text-sm font-semibold text-gray-800">
+              <div className="min-w-0 rounded-md bg-muted p-2 text-center">
+                <p className="text-xs text-muted-foreground">Used</p>
+                <p className="text-sm font-semibold wrap-anywhere">
                   {formatCurrency(entry.balance.used.value)}
                 </p>
               </div>
-              <div
-                className={cn(
-                  "rounded-md p-2 text-center",
-                  remaining !== null && remaining < entry.balance.allowed.value * 0.2
-                    ? "bg-red-50"
-                    : "bg-green-50"
-                )}
-              >
-                <p className="text-xs text-gray-500">Remaining</p>
+              <div className="min-w-0 rounded-md bg-muted p-2 text-center">
+                <p className="text-xs text-muted-foreground">Remaining</p>
                 <p
                   className={cn(
-                    "text-sm font-semibold",
+                    "text-sm font-semibold wrap-anywhere",
                     remaining !== null && remaining < entry.balance.allowed.value * 0.2
-                      ? "text-red-700"
-                      : "text-green-700"
+                      ? "text-destructive"
+                      : "text-primary"
                   )}
                 >
                   {remaining !== null ? formatCurrency(remaining) : "—"}
@@ -340,39 +332,38 @@ function MemberCard({
 
 function ProcedureHeader({ procedure }: { procedure: EligibilityProcedure }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4 space-y-3">
+    <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-xs text-gray-500 uppercase tracking-wide font-medium">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted-foreground">
             Procedure
           </p>
-          <p className="font-semibold text-gray-900 mt-0.5">
+          <p className="mt-0.5 text-sm font-semibold">
             {procedure.display ?? procedure.code}
-            <span className="ml-1.5 text-xs text-gray-500 font-mono font-normal">
+            <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">
               ({procedure.code})
             </span>
           </p>
           {procedure.category && (
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Category: {procedure.category.display}
             </p>
           )}
         </div>
-        <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-          {procedure.authorization_required && (
-            <Badge className="text-xs bg-amber-100 text-amber-700 border border-amber-200">
-              Pre-Authorization Required
-            </Badge>
-          )}
-        </div>
+        {procedure.authorization_required && (
+          <Badge variant="amber">Pre-Authorization Required</Badge>
+        )}
       </div>
 
       {procedure.allowed_amount && (
-        <div className="flex items-center gap-2 bg-blue-50 rounded-md px-3 py-2">
-          <WalletIcon className="w-4 h-4 text-blue-600" />
-          <span className="text-xs text-blue-700 font-medium">
+        <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+          <WalletIcon
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span className="text-muted-foreground">
             Package Rate:{" "}
-            <span className="text-blue-900 font-bold">
+            <span className="font-semibold text-foreground">
               {formatCurrency(procedure.allowed_amount.value)}
             </span>
           </span>
@@ -389,25 +380,30 @@ function RequiredDocuments({
 }) {
   if (!documents.length) return null;
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
-        <FileTextIcon className="w-4 h-4" />
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-1.5 text-sm font-medium">
+        <FileTextIcon className="size-4" aria-hidden="true" />
         <span>Required Documents</span>
-        <Badge variant="outline" className="text-xs ml-1">
+        <Badge variant="secondary" size="sm">
           {documents.length}
         </Badge>
       </div>
-      <div className="rounded-lg border border-gray-200 divide-y divide-gray-100">
+      <ul className="divide-y divide-border rounded-md border">
         {documents.map((doc, i) => (
-          <div key={i} className="flex items-start gap-3 px-3 py-2.5">
-            <div className="w-5 h-5 rounded border-2 border-gray-300 flex-shrink-0 mt-0.5" />
-            <div className="text-xs">
-              <p className="font-medium text-gray-800">{doc.display}</p>
-              <p className="text-gray-500 font-mono">{doc.code}</p>
+          <li key={i} className="flex items-start gap-3 px-3 py-2">
+            <FileIcon
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{doc.display}</p>
+              <p className="font-mono text-xs text-muted-foreground">
+                {doc.code}
+              </p>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -438,32 +434,25 @@ function RequiredQuestionnaires({
   const allFilled = filledCount === totalCount;
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
-          <ClipboardListIcon className="w-4 h-4" />
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-sm font-medium">
+          <ClipboardListIcon className="size-4" aria-hidden="true" />
           <span>Required Questionnaires</span>
         </div>
-        <Badge
-          className={cn(
-            "text-xs",
-            allFilled
-              ? "bg-green-100 text-green-700 border border-green-200"
-              : "bg-amber-100 text-amber-700 border border-amber-200"
-          )}
-        >
+        <Badge variant={allFilled ? "green" : "amber"}>
           {filledCount} of {totalCount} completed
         </Badge>
       </div>
-      <div className="rounded-lg border border-gray-200 divide-y divide-gray-100">
+      <ul className="divide-y divide-border rounded-md border">
         {questionnaires.map((q) => {
           const isFilled = filled.has(q.id);
           return (
-            <div
+            <li
               key={q.id}
               className={cn(
-                "flex items-center gap-3 px-3 py-2.5",
-                isFilled && "bg-green-50"
+                "flex items-center gap-3 px-3 py-2",
+                isFilled && "bg-muted/50"
               )}
             >
               <Checkbox
@@ -471,32 +460,35 @@ function RequiredQuestionnaires({
                 checked={isFilled}
                 onCheckedChange={() => toggleFilled(q.id)}
               />
-              <label
+              <Label
                 htmlFor={`q-${q.id}`}
                 className={cn(
-                  "flex-1 text-xs cursor-pointer",
-                  isFilled ? "text-green-800 line-through" : "text-gray-800"
+                  "min-w-0 flex-1 cursor-pointer leading-normal font-normal",
+                  isFilled && "text-muted-foreground line-through"
                 )}
               >
                 {q.display}
-              </label>
+              </Label>
               <a
                 href={q.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-medium whitespace-nowrap"
+                className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary underline underline-offset-2"
                 onClick={(e) => e.stopPropagation()}
               >
                 Fill
-                <ExternalLinkIcon className="w-3 h-3" />
+                <ExternalLinkIcon className="size-3" aria-hidden="true" />
               </a>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
       {!allFilled && (
-        <p className="text-xs text-amber-700 flex items-center gap-1">
-          <InfoIcon className="w-3.5 h-3.5" />
+        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+          <InfoIcon
+            className="size-3.5 shrink-0 text-amber-600"
+            aria-hidden="true"
+          />
           Complete all questionnaires before submitting pre-authorization
         </p>
       )}
@@ -513,9 +505,9 @@ function DiscoveryView({
 }) {
   const primaryInforce = insurances.find((e) => e.is_primary)?.inforce;
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <DispositionBanner disposition={disposition} inforce={primaryInforce} />
-      <div className="space-y-3">
+      <div className="flex flex-col gap-3">
         {insurances.map((entry, i) => (
           <MemberCard key={i} entry={entry} />
         ))}
@@ -538,45 +530,43 @@ function ValidationView({
   const isLow = familyRemaining < familyAllowed * 0.2;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {wallet && (
-        <div className="rounded-xl border-2 border-blue-200 bg-blue-50 p-4 space-y-3">
+        <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
           <div className="flex items-center gap-2">
-            <WalletIcon className="w-5 h-5 text-blue-600" />
-            <span className="font-semibold text-blue-900">
+            <WalletIcon
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span className="text-sm font-semibold">
               Family Wallet Summary
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-3">
-            <div className="bg-white rounded-lg p-3 text-center shadow-sm">
-              <p className="text-xs text-gray-500 font-medium">Total Allowed</p>
-              <p className="text-base font-bold text-gray-900 mt-0.5">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="min-w-0 rounded-md bg-muted p-2 text-center">
+              <p className="text-xs text-muted-foreground">Total Allowed</p>
+              <p className="text-sm font-semibold wrap-anywhere">
                 {formatCurrency(familyAllowed)}
               </p>
             </div>
-            <div className="bg-white rounded-lg p-3 text-center shadow-sm">
-              <p className="text-xs text-gray-500 font-medium">Total Used</p>
-              <p className="text-base font-bold text-gray-900 mt-0.5">
+            <div className="min-w-0 rounded-md bg-muted p-2 text-center">
+              <p className="text-xs text-muted-foreground">Total Used</p>
+              <p className="text-sm font-semibold wrap-anywhere">
                 {formatCurrency(familyUsed)}
               </p>
             </div>
-            <div
-              className={cn(
-                "rounded-lg p-3 text-center shadow-sm",
-                isLow ? "bg-red-100" : "bg-green-100"
-              )}
-            >
-              <p className="text-xs text-gray-500 font-medium">Remaining</p>
+            <div className="min-w-0 rounded-md bg-muted p-2 text-center">
+              <p className="text-xs text-muted-foreground">Remaining</p>
               <p
                 className={cn(
-                  "text-base font-bold mt-0.5",
-                  isLow ? "text-red-700" : "text-green-700"
+                  "text-sm font-semibold wrap-anywhere",
+                  isLow ? "text-destructive" : "text-primary"
                 )}
               >
                 {formatCurrency(familyRemaining)}
               </p>
               {isLow && (
-                <p className="text-xs text-red-600 mt-0.5">Low balance</p>
+                <p className="text-xs text-destructive">Low balance</p>
               )}
             </div>
           </div>
@@ -588,7 +578,7 @@ function ValidationView({
         inforce={insurances.find((e) => e.is_primary)?.inforce}
       />
 
-      <div className="space-y-3">
+      <div className="flex flex-col gap-3">
         {insurances.map((entry, i) => (
           <MemberCard key={i} entry={entry} showBalance />
         ))}
@@ -619,14 +609,14 @@ function BenefitsView({
   const activeItems = allItems.filter((item) => !item.excluded);
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {excludedItems.map((item, i) => (
-        <Alert key={i} className="bg-red-50 border-red-300 text-red-800">
-          <BanIcon className="h-4 w-4 text-red-600" />
-          <AlertDescription className="font-semibold">
+        <Alert key={i} variant="destructive">
+          <BanIcon aria-hidden="true" />
+          <AlertTitle>
             {item.display ?? item.code} is not covered under the policy. Claim
             submission is blocked.
-          </AlertDescription>
+          </AlertTitle>
         </Alert>
       ))}
 
@@ -635,14 +625,14 @@ function BenefitsView({
         inforce={insurances.find((e) => e.is_primary)?.inforce}
       />
 
-      <div className="space-y-3">
+      <div className="flex flex-col gap-3">
         {displayedInsurances.map((entry, i) => (
           <MemberCard key={i} entry={entry} />
         ))}
       </div>
 
       {activeItems.map((item, i) => (
-        <div key={i} className="space-y-3">
+        <div key={i} className="flex flex-col gap-3">
           <Separator />
           <ProcedureHeader procedure={item} />
           <RequiredDocuments documents={item.required_documents} />
@@ -659,77 +649,57 @@ function BenefitsView({
 
 function NotSubmittedState() {
   return (
-    <div className="flex flex-col items-center justify-center py-8 text-center space-y-2">
-      <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
-        <ClockIcon className="w-5 h-5 text-gray-400" />
-      </div>
-      <p className="text-sm font-medium text-gray-700">Not yet submitted</p>
-      <p className="text-xs text-gray-500">
-        This request has been created but has not yet been sent to the gateway.
-      </p>
-    </div>
+    <EmptyState
+      icon={<ClockIcon className="size-6 text-primary" aria-hidden="true" />}
+      title="Not yet submitted"
+      description="This request has been created but has not yet been sent to the gateway."
+    />
   );
 }
 
 function DispatchErrorState({ error }: { error: string }) {
   return (
-    <Alert className="bg-red-50 border-red-200">
-      <XCircleIcon className="h-4 w-4 text-red-600" />
-      <AlertDescription className="space-y-1">
-        <p className="font-semibold text-red-800">Gateway submission failed</p>
-        {error && <p className="text-xs text-red-700">{error}</p>}
-      </AlertDescription>
+    <Alert variant="destructive">
+      <XCircleIcon aria-hidden="true" />
+      <AlertTitle>Gateway submission failed</AlertTitle>
+      {error && <AlertDescription>{error}</AlertDescription>}
     </Alert>
   );
 }
 
 function PendingState() {
   return (
-    <div className="flex flex-col items-center justify-center py-8 text-center space-y-2">
-      <div className="w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center">
-        <ClockIcon className="w-5 h-5 text-yellow-600 animate-pulse" />
-      </div>
-      <p className="text-sm font-medium text-gray-700">
-        Awaiting response from payer
-      </p>
-      <p className="text-xs text-gray-500">
-        The eligibility check is in progress. This may take a few moments.
-      </p>
-    </div>
+    <EmptyState
+      icon={<ClockIcon className="size-6 text-primary" aria-hidden="true" />}
+      title="Awaiting response from payer"
+      description="The eligibility check is in progress. This may take a few moments."
+    />
   );
 }
 
 function ErrorState({ error }: { error: object | null }) {
   return (
-    <Alert className="bg-red-50 border-red-200">
-      <XCircleIcon className="h-4 w-4 text-red-600" />
-      <AlertDescription className="space-y-1">
-        <p className="font-semibold text-red-800">
-          Payer returned an error response
-        </p>
-        {error && (
-          <pre className="text-xs text-red-700 bg-red-100 rounded p-2 overflow-auto max-h-24 whitespace-pre-wrap">
+    <Alert variant="destructive">
+      <XCircleIcon aria-hidden="true" />
+      <AlertTitle>Payer returned an error response</AlertTitle>
+      {error && (
+        <AlertDescription className="min-w-0">
+          <pre className="max-h-24 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">
             {JSON.stringify(error, null, 2)}
           </pre>
-        )}
-      </AlertDescription>
+        </AlertDescription>
+      )}
     </Alert>
   );
 }
 
 function EmptyInsurancesState() {
   return (
-    <div className="flex flex-col items-center justify-center py-8 text-center space-y-2">
-      <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
-        <InfoIcon className="w-5 h-5 text-gray-400" />
-      </div>
-      <p className="text-sm font-medium text-gray-700">
-        No coverage data returned
-      </p>
-      <p className="text-xs text-gray-500">
-        The payer did not return any insurance entries for this request.
-      </p>
-    </div>
+    <EmptyState
+      icon={<InfoIcon className="size-6 text-primary" aria-hidden="true" />}
+      title="No coverage data returned"
+      description="The payer did not return any insurance entries for this request."
+    />
   );
 }
 
@@ -767,9 +737,9 @@ function PurposeResponseContent({
 
 interface CoverageEligibilityCardProps {
   coverageEligibilityRequest: CoverageEligibilityRequest;
-  /** Extra content rendered above the timestamps inside the card footer. */
+  /** Actions rendered in the card footer row. */
   footerActions?: ReactNode;
-  /** Extra content rendered above the card body (alerts, banners, etc.). */
+  /** Extra content rendered directly under the card header (alerts, banners, etc.). */
   headerBanner?: ReactNode;
 }
 
@@ -799,42 +769,45 @@ const CoverageEligibilityCard: FC<CoverageEligibilityCardProps> = ({
 
     const partialBanner =
       status === "partial" ? (
-        <Alert className="bg-orange-50 border-orange-200">
-          <ClockIcon className="h-4 w-4 text-orange-500 animate-pulse" />
-          <AlertDescription className="text-orange-800 font-medium">
+        <Alert variant="warning">
+          <ClockIcon aria-hidden="true" />
+          <AlertTitle>
             Partially processed — awaiting the final payer response. No action
             needed.
-          </AlertDescription>
+          </AlertTitle>
         </Alert>
       ) : null;
 
     if (!response) return partialBanner ?? <PendingState />;
     if (response.outcome === "error")
       return (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           {partialBanner}
           <ErrorState error={response.error} />
         </div>
       );
     if (!response.insurances || response.insurances.length === 0)
       return (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           {partialBanner}
           <EmptyInsurancesState />
         </div>
       );
 
     const purposeContent = isMultiPurpose ? (
-      <Tabs defaultValue={purposes[0]}>
-        <TabsList className="w-full">
-          {purposes.map((p) => (
-            <TabsTrigger key={p} value={p} className="flex-1 text-xs">
-              {PURPOSE_LABEL[p]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <Tabs defaultValue={purposes[0]} className="gap-4">
+        {/* p-px keeps the list's outer ring visible inside the scroll container */}
+        <div className="overflow-x-auto p-px">
+          <TabsList className="w-full min-w-max">
+            {purposes.map((p) => (
+              <TabsTrigger key={p} value={p}>
+                {PURPOSE_LABEL[p]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
         {purposes.map((p) => (
-          <TabsContent key={p} value={p} className="mt-4">
+          <TabsContent key={p} value={p}>
             <PurposeResponseContent
               purpose={p}
               insurances={response.insurances!}
@@ -853,7 +826,7 @@ const CoverageEligibilityCard: FC<CoverageEligibilityCardProps> = ({
 
     if (partialBanner) {
       return (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           {partialBanner}
           {purposeContent}
         </div>
@@ -864,86 +837,64 @@ const CoverageEligibilityCard: FC<CoverageEligibilityCardProps> = ({
   };
 
   return (
-    <Card className="overflow-hidden">
+    <Card>
       <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-        <CardHeader className="flex flex-col gap-3 bg-gray-50 border-b rounded-t-lg">
-          <div className="flex justify-between items-start">
-            <div>
-              <CardTitle className="capitalize text-base">
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div className="flex min-w-0 flex-col gap-1">
+              <CardTitle className="capitalize">
                 {formatPurposeTitle(purposes)} Request
               </CardTitle>
-              <CardDescription className="text-xs mt-0.5">
+              <CardDescription>
                 {isMultiPurpose
                   ? purposes.map((p) => PURPOSE_DESCRIPTION[p]).join(" · ")
                   : PURPOSE_DESCRIPTION[purposes[0]]}
               </CardDescription>
-              <CardDescription className="font-mono text-xs mt-1">
-                #{coverageEligibilityRequest.id}
-              </CardDescription>
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={STATUS_BADGE_VARIANT[status]}>
+                <StatusIcon status={status} />
+                {STATUS_LABEL[status]}
+              </Badge>
               <Badge
-                className={cn("capitalize text-xs", {
-                  "bg-red-100 text-red-700 border border-red-200":
-                    coverageEligibilityRequest.priority === "stat",
-                  "bg-orange-100 text-orange-700 border border-orange-200":
-                    coverageEligibilityRequest.priority === "normal",
-                  "bg-yellow-100 text-yellow-700 border border-yellow-200":
-                    coverageEligibilityRequest.priority === "deferred",
-                })}
+                variant={
+                  PRIORITY_BADGE_VARIANT[coverageEligibilityRequest.priority]
+                }
+                className="capitalize"
               >
                 {coverageEligibilityRequest.priority}
               </Badge>
             </div>
           </div>
-
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-1.5">
-              <StatusIcon status={status} />
-              <span
-                className={cn("font-medium text-sm", STATUS_TEXT_COLOR[status])}
-              >
-                {STATUS_LABEL[status]}
-              </span>
-              {response?.disposition && status === "completed" && (
-                <>
-                  <span className="text-gray-400">·</span>
-                  <span className="text-xs text-gray-600 truncate max-w-[200px]">
-                    {response.disposition}
-                  </span>
-                </>
-              )}
-            </div>
-            <div className="text-xs text-gray-500">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="font-mono wrap-anywhere">
+              #{coverageEligibilityRequest.id}
+            </span>
+            <span>
               {coverageEligibilityRequest.item?.length ?? 0} item(s)
-            </div>
+            </span>
+            {response?.disposition && status === "completed" && (
+              <span className="max-w-[200px] truncate">
+                {response.disposition}
+              </span>
+            )}
           </div>
         </CardHeader>
 
-        <CollapsibleContent>
-          <CardContent className="pt-5 pb-4">
-            {renderResponseContent()}
-          </CardContent>
-        </CollapsibleContent>
+        <CardContent className="flex flex-col gap-4">
+          {headerBanner}
 
-        <CardFooter
-          className={cn(
-            "flex flex-col gap-3 p-4 pt-3",
-            isOpen && "border-t"
-          )}
-        >
-          {headerBanner && <div className="w-full">{headerBanner}</div>}
-          <div className="flex w-full justify-between items-center gap-3">
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <div className="flex items-center gap-1">
-                <CalendarIcon className="w-3.5 h-3.5" />
+                <CalendarIcon className="size-3.5" aria-hidden="true" />
                 <span>
                   Created {formatDate(coverageEligibilityRequest.created_date)}
                 </span>
               </div>
               {coverageEligibilityRequest.dispatched_at && (
                 <div className="flex items-center gap-1">
-                  <SendIcon className="w-3.5 h-3.5" />
+                  <SendIcon className="size-3.5" aria-hidden="true" />
                   <span>
                     Submitted{" "}
                     {formatDate(coverageEligibilityRequest.dispatched_at)}
@@ -952,30 +903,32 @@ const CoverageEligibilityCard: FC<CoverageEligibilityCardProps> = ({
               )}
               {response && status === "completed" && (
                 <div className="flex items-center gap-1">
-                  <StatusIcon status={status} />
+                  <StatusIcon status={status} className="size-3.5" />
                   <span>{formatDate(response.created_date)}</span>
                 </div>
               )}
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              {footerActions}
-              <CollapsibleTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-9 p-0 flex-shrink-0"
-                >
-                  {isOpen ? (
-                    <ChevronUpIcon className="h-4 w-4" />
-                  ) : (
-                    <ChevronDownIcon className="h-4 w-4" />
-                  )}
-                  <span className="sr-only">Toggle details</span>
-                </Button>
-              </CollapsibleTrigger>
-            </div>
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" size="icon-sm">
+                <ChevronDownIcon
+                  className={cn("transition-transform", isOpen && "rotate-180")}
+                  aria-hidden="true"
+                />
+                <span className="sr-only">Toggle details</span>
+              </Button>
+            </CollapsibleTrigger>
           </div>
-        </CardFooter>
+
+          <CollapsibleContent className="border-t pt-4">
+            {renderResponseContent()}
+          </CollapsibleContent>
+
+          {footerActions && (
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4 empty:hidden">
+              {footerActions}
+            </div>
+          )}
+        </CardContent>
       </Collapsible>
     </Card>
   );

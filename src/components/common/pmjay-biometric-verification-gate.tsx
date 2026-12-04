@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2Icon } from "lucide-react";
 
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
 import { BiometricVerificationDialog } from "./biometric-verification-dialog";
 import { Policy } from "@/types/policy";
 import { apis } from "@/apis";
@@ -142,17 +144,17 @@ export function PmjayBiometricVerificationGate({
 
   if (skipped) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        <CheckCircle2 className="h-4 w-4 shrink-0" />
-        Biometric verification skipped
-      </div>
+      <Alert variant="warning">
+        <CheckCircle2Icon aria-hidden="true" />
+        <AlertTitle>Biometric verification skipped</AlertTitle>
+      </Alert>
     );
   }
 
   if (lookupFetching) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner className="shrink-0" />
         Checking biometric verification status…
       </div>
     );

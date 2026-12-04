@@ -12,7 +12,14 @@ export default defineConfig({
       exposes: {
         "./manifest": "./src/manifest.ts",
       },
-      shared: ["react", "react-dom", "react-i18next", "@tanstack/react-query"],
+      shared: [
+        "react",
+        "react-dom",
+        "react-i18next",
+        "@tanstack/react-query",
+        "@tanstack/react-router",
+        "sonner",
+      ],
     }),
     tailwindcss(),
     react(),
@@ -37,9 +44,25 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      // CommonJS modules that `require("react")` would bundle a second React
+      // instead of the one shared with the host. See src/shims.
+      {
+        find: /^use-sync-external-store\/shim\/with-selector(\.js)?$/,
+        replacement: path.resolve(
+          __dirname,
+          "./src/shims/use-sync-external-store-with-selector.ts",
+        ),
+      },
+      {
+        find: /^use-sync-external-store\/shim(\/index\.js)?$/,
+        replacement: path.resolve(
+          __dirname,
+          "./src/shims/use-sync-external-store.ts",
+        ),
+      },
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+    ],
   },
   server: {
     port: 5174,

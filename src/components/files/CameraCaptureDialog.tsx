@@ -1,10 +1,10 @@
-import { ApertureIcon, SwitchCameraIcon } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  CheckIcon,
+  RotateCcwIcon,
+  SwitchCameraIcon,
+  XIcon,
+} from "lucide-react";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   useCallback,
   useEffect,
@@ -99,27 +99,27 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     });
   };
 
+  const handleClose = () => {
+    setPreviewImage(null);
+    onResetCapture();
+    onOpenChange(false);
+    // Below `lg`, closing has never reset the preview flag; kept as it was.
+    if (isLaptopScreen) setPreview?.(false);
+  };
+
+  const closeLabel = isLaptopScreen
+    ? `${t("close")} ${t("camera")}`
+    : t("close");
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            <div className="flex flex-row">
-              <div className="rounded-full bg-primary-100 px-5 py-4">
-                <SwitchCameraIcon className="text-lg text-primary-500" />
-              </div>
-
-              <div className="m-4">
-                <h1 className="text-xl text-black">{t("camera")}</h1>
-              </div>
-            </div>
-          </DialogTitle>
-        </DialogHeader>
-
-        <div>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="h-dvh w-full p-0">
+        <SheetTitle className="sr-only">{t("camera")}</SheetTitle>
+        <div className="relative h-full">
           {!previewImage ? (
-            <div className="m-3">
+            <div className="h-full">
               <Webcam
+                className="h-full w-full object-cover"
                 forceScreenshotSourceSize
                 screenshotQuality={1}
                 audio={false}
@@ -130,148 +130,100 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
                   facingMode: cameraFacingMode,
                 }}
               />
-            </div>
-          ) : (
-            <div className="m-3">
-              <img src={previewImage} />
-            </div>
-          )}
-        </div>
 
-        <div className="m-4 flex justify-evenly lg:hidden">
-          <div>
-            {!previewImage ? (
-              <Button
-                variant="default"
-                onClick={handleSwitchCamera}
-                className="m-2"
-              >
-                {t("switch")}
-              </Button>
-            ) : (
-              <></>
-            )}
-          </div>
-          <div>
-            {!previewImage ? (
-              <>
-                <div>
+              <div className="absolute inset-x-0 bottom-0 mb-4 flex h-20 items-center justify-center">
+                <div className="flex items-center justify-between gap-8">
+                  {!isLaptopScreen && (
+                    <Button
+                      variant="secondary"
+                      size="icon-xl"
+                      onClick={handleSwitchCamera}
+                      className="rounded-full"
+                      aria-label={t("switch")}
+                    >
+                      <SwitchCameraIcon aria-hidden="true" />
+                    </Button>
+                  )}
+
                   <Button
-                    variant="default"
+                    variant="secondary"
                     onClick={() => {
                       captureImage();
                       setPreview?.(true);
                     }}
-                    className="m-2"
+                    className="size-18 rounded-full p-0"
+                    aria-label={t("capture")}
                   >
-                    {t("capture")}
+                    <span
+                      className="size-16 rounded-full border-2 border-foreground"
+                      aria-hidden="true"
+                    />
+                  </Button>
+
+                  <Button
+                    variant="secondary"
+                    size="icon-xl"
+                    onClick={handleClose}
+                    className="rounded-full"
+                    aria-label={closeLabel}
+                  >
+                    <XIcon aria-hidden="true" />
                   </Button>
                 </div>
-              </>
-            ) : (
-              <>
-                <div className="flex space-x-2">
+              </div>
+            </div>
+          ) : (
+            <div className="relative h-full">
+              <img
+                className="h-full w-full object-contain"
+                src={previewImage}
+                alt="Camera preview"
+              />
+
+              <div className="absolute inset-x-0 bottom-0 mb-4 flex h-20 items-center justify-center">
+                <div className="flex items-center justify-between gap-8">
                   <Button
-                    variant="default"
+                    variant="secondary"
+                    size="icon-xl"
                     onClick={() => {
                       setPreviewImage(null);
                       onResetCapture();
                       setPreview?.(false);
                     }}
-                    className="m-2"
+                    className="rounded-full"
+                    aria-label={t("retake")}
                   >
-                    {t("retake")}
+                    <RotateCcwIcon aria-hidden="true" />
                   </Button>
+
                   <Button
-                    variant="default"
+                    variant="primary"
                     onClick={() => {
                       setPreviewImage(null);
                       onOpenChange(false);
                       setPreview?.(false);
                     }}
-                    className="m-2"
+                    className="size-18 rounded-full p-0"
+                    aria-label={t("submit")}
                   >
-                    {t("submit")}
+                    <CheckIcon className="size-7" aria-hidden="true" />
+                  </Button>
+
+                  <Button
+                    variant="secondary"
+                    size="icon-xl"
+                    onClick={handleClose}
+                    className="rounded-full"
+                    aria-label={closeLabel}
+                  >
+                    <XIcon aria-hidden="true" />
                   </Button>
                 </div>
-              </>
-            )}
-          </div>
-          <div>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setPreviewImage(null);
-                onResetCapture();
-                onOpenChange(false);
-              }}
-              className="m-2"
-            >
-              {t("close")}
-            </Button>
-          </div>
-        </div>
-
-        <div className="hidden lg:block">
-          <div className="flex justify-end gap-2 p-4">
-            <div>
-              {!previewImage ? (
-                <>
-                  <div>
-                    <Button
-                      variant="default"
-                      onClick={() => {
-                        captureImage();
-                        setPreview?.(true);
-                      }}
-                    >
-                      <ApertureIcon className="text-lg" />
-                      {t("capture")}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex space-x-2">
-                    <Button
-                      variant="default"
-                      onClick={() => {
-                        setPreviewImage(null);
-                        onResetCapture();
-                        setPreview?.(false);
-                      }}
-                    >
-                      {t("retake")}
-                    </Button>
-                    <Button
-                      variant="default"
-                      onClick={() => {
-                        onOpenChange(false);
-                        setPreviewImage(null);
-                        setPreview?.(false);
-                      }}
-                    >
-                      {t("submit")}
-                    </Button>
-                  </div>
-                </>
-              )}
+              </div>
             </div>
-            <div className="flex-1" />
-            <Button
-              variant="outline"
-              onClick={() => {
-                setPreviewImage(null);
-                onResetCapture();
-                onOpenChange(false);
-                setPreview?.(false);
-              }}
-            >
-              {`${t("close")} ${t("camera")}`}
-            </Button>
-          </div>
+          )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

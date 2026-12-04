@@ -6,7 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FC, ReactNode, useEffect, useState } from "react";
+import { FC, ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   NdhmReasonCodeOption,
   toNdhmReasonCode,
@@ -96,6 +96,8 @@ export const ReasonDialog: FC<ReasonDialogProps> = ({
   const [attachment, setAttachment] = useState<InlineAttachment | undefined>();
   const [attachedName, setAttachedName] = useState<string | undefined>();
   const [reading, setReading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const id = useId();
 
   const handleAttachmentChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -163,17 +165,17 @@ export const ReasonDialog: FC<ReasonDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="reason-code">{reasonLabel}</Label>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-reason-code`}>{reasonLabel}</Label>
             <Select value={selectedCode} onValueChange={setSelectedCode}>
-              <SelectTrigger id="reason-code">
+              <SelectTrigger id={`${id}-reason-code`} className="w-full">
                 <SelectValue placeholder={reasonPlaceholder} />
               </SelectTrigger>
               <SelectContent>
@@ -190,10 +192,10 @@ export const ReasonDialog: FC<ReasonDialogProps> = ({
           </div>
 
           {showAmount && (
-            <div className="space-y-1.5">
-              <Label htmlFor="task-amount">{amountLabel}</Label>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`${id}-amount`}>{amountLabel}</Label>
               <Input
-                id="task-amount"
+                id={`${id}-amount`}
                 type="number"
                 min={0}
                 step="0.01"
@@ -201,18 +203,22 @@ export const ReasonDialog: FC<ReasonDialogProps> = ({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
+                aria-describedby={`${id}-amount-hint`}
               />
-              <p className="text-xs text-gray-500">
+              <p
+                id={`${id}-amount-hint`}
+                className="text-xs text-muted-foreground"
+              >
                 Prefilled with the shortfall (requested − approved). Edit if
                 needed.
               </p>
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="task-description">{descriptionLabel}</Label>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-description`}>{descriptionLabel}</Label>
             <Textarea
-              id="task-description"
+              id={`${id}-description`}
               value={taskDescription}
               onChange={(e) => setTaskDescription(e.target.value)}
               placeholder={descriptionPlaceholder}
@@ -221,48 +227,53 @@ export const ReasonDialog: FC<ReasonDialogProps> = ({
           </div>
 
           {showAttachment && (
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-2">
               <Label>{attachmentLabel}</Label>
               {attachedName ? (
-                <div className="flex items-center justify-between rounded-md border border-gray-200 px-3 py-2 text-sm">
-                  <span className="flex items-center gap-2 truncate">
-                    <PaperclipIcon className="h-4 w-4 shrink-0" />
+                <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/50 py-1 pr-1 pl-3 text-sm">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <PaperclipIcon
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                     <span className="truncate">{attachedName}</span>
                   </span>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon-sm"
+                    aria-label="Remove attachment"
                     onClick={() => {
                       setAttachment(undefined);
                       setAttachedName(undefined);
                     }}
                     disabled={busy}
                   >
-                    <XIcon className="h-4 w-4" />
+                    <XIcon />
                   </Button>
                 </div>
               ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  asChild
-                  disabled={busy}
-                  className="relative"
-                >
-                  <span className="cursor-pointer">
-                    <PaperclipIcon className="h-4 w-4" />
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden"
+                    onChange={handleAttachmentChange}
+                    disabled={busy}
+                    accept={ALLOWED_UPLOAD_ACCEPT}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="self-start"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={busy}
+                  >
+                    <PaperclipIcon />
                     {reading ? "Reading…" : "Attach file"}
-                    <input
-                      type="file"
-                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                      onChange={handleAttachmentChange}
-                      disabled={busy}
-                      accept={ALLOWED_UPLOAD_ACCEPT}
-                    />
-                  </span>
-                </Button>
+                  </Button>
+                </>
               )}
             </div>
           )}

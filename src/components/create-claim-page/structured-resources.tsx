@@ -1,4 +1,5 @@
 import { apis } from "@/apis";
+import { Badge } from "@/components/ui/badge";
 import { useGlobalStore } from "@/hooks/use-global-store";
 import { useQuery } from "@tanstack/react-query";
 import { ReactNode } from "react";
@@ -64,7 +65,7 @@ function buildResourceOption({
   const display = (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
       <div className="flex min-w-0 items-baseline gap-2">
-        <span className="min-w-0 break-words text-sm font-medium text-foreground">
+        <span className="min-w-0 text-sm font-medium wrap-anywhere">
           {primary}
         </span>
         {cycleLabel && (
@@ -73,13 +74,13 @@ function buildResourceOption({
           </span>
         )}
         {badge && (
-          <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary">
+          <Badge variant="blue" size="xs" className="shrink-0">
             {badge}
-          </span>
+          </Badge>
         )}
       </div>
       {date && (
-        <span className="min-w-0 break-words text-xs text-muted-foreground">
+        <span className="min-w-0 text-xs text-muted-foreground wrap-anywhere">
           on {date}
         </span>
       )}

@@ -1,5 +1,8 @@
 export const I18NNAMESPACE = "care_nhcx_fe";
 
+/** Every plugin root and portal carries this class; plugin CSS is scoped to it. */
+export const SCOPE_CLASS = "nhcx-container";
+
 export const CLAIM_ITEM_CATEGORIES = [
   {
     code: "100000",

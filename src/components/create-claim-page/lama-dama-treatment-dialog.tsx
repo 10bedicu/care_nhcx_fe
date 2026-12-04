@@ -50,7 +50,7 @@ export const LamaDamaTreatmentDialog: FC<LamaDamaTreatmentDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={() => undefined}>
-      <DialogContent hideCloseButton>
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Treatment timing for {dispositionLabel}</DialogTitle>
           <DialogDescription>
@@ -60,15 +60,19 @@ export const LamaDamaTreatmentDialog: FC<LamaDamaTreatmentDialogProps> = ({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="grid gap-2">
             <Label htmlFor="lama-dama-timing">
               {isDeath
                 ? "When did the patient die?"
                 : "When did the patient leave?"}
-              <span className="text-red-500 text-sm ml-0.5">*</span>
+              <span className="-ml-1 text-destructive">*</span>
             </Label>
-            <Select value={selectedTiming} onValueChange={setSelectedTiming}>
+            {/* An empty value makes the trigger show its placeholder. */}
+            <Select
+              value={selectedTiming === NONE_VALUE ? "" : selectedTiming}
+              onValueChange={setSelectedTiming}
+            >
               <SelectTrigger id="lama-dama-timing">
                 <SelectValue placeholder="Select treatment timing" />
               </SelectTrigger>
@@ -82,11 +86,7 @@ export const LamaDamaTreatmentDialog: FC<LamaDamaTreatmentDialogProps> = ({
           </div>
 
           <DialogFooter>
-            <Button
-              type="submit"
-              disabled={selectedTiming === NONE_VALUE}
-              className="w-full sm:w-auto"
-            >
+            <Button type="submit" disabled={selectedTiming === NONE_VALUE}>
               Continue
             </Button>
           </DialogFooter>

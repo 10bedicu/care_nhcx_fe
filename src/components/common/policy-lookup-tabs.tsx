@@ -5,20 +5,19 @@ import {
   ScanLineIcon,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
 import Autocomplete from "@/components/ui/autocomplete";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2Icon } from "lucide-react";
 import { ParticipantSummary } from "@/types/participant";
 import { Policy } from "@/types/policy";
+import { Spinner } from "@/components/ui/spinner";
 import { apis } from "@/apis";
 import { useQuery } from "@tanstack/react-query";
 
 export type PolicyIdentifierTab = "abha" | "mobile" | "memberId" | "manual";
-
 
 const HARDCODED_PAYERS: ParticipantSummary[] = [
   {
@@ -67,36 +66,37 @@ export function PolicyLookupTabs({
     <Tabs
       value={activeTab}
       onValueChange={(v) => onTabChange(v as PolicyIdentifierTab)}
+      className="gap-3"
     >
-      <TabsList>
-        <TabsTrigger value="abha" className="gap-2">
-          <ScanLineIcon className="h-4 w-4" />
+      {/* Icons are hidden below `sm` so the three labels fit a phone width. */}
+      <TabsList className="w-full sm:w-fit">
+        <TabsTrigger value="abha">
+          <ScanLineIcon className="hidden sm:block" aria-hidden="true" />
           ABHA Number
         </TabsTrigger>
-        <TabsTrigger value="mobile" className="gap-2">
-          <PhoneIcon className="h-4 w-4" />
+        <TabsTrigger value="mobile">
+          <PhoneIcon className="hidden sm:block" aria-hidden="true" />
           Mobile Number
         </TabsTrigger>
-        <TabsTrigger value="memberId" className="gap-2">
-          <CreditCardIcon className="h-4 w-4" />
+        <TabsTrigger value="memberId">
+          <CreditCardIcon className="hidden sm:block" aria-hidden="true" />
           Member ID
         </TabsTrigger>
       </TabsList>
 
       <TabsContent value="abha">
-        <div className="space-y-2">
-          <div className="flex gap-2">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
             <Input
               id="abha-input"
+              aria-label="ABHA Number"
               value={abhaValue}
               disabled
               placeholder="No ABHA number linked"
-              className="flex-1 bg-muted/50"
+              className="flex-1"
             />
             {isLoading && activeTab === "abha" && (
-              <div className="flex items-center px-3 text-muted-foreground">
-                <Loader2Icon className="h-4 w-4 animate-spin" />
-              </div>
+              <Spinner className="mx-2 shrink-0 text-muted-foreground" />
             )}
           </div>
           {!abhaValue && (
@@ -108,54 +108,44 @@ export function PolicyLookupTabs({
       </TabsContent>
 
       <TabsContent value="mobile">
-        <div className="space-y-2">
-          <div className="flex gap-2 items-center">
-            <Input
-              id="mobile-input"
-              value={mobileValue}
-              onChange={(e) => onMobileChange(e.target.value)}
-              placeholder="Enter mobile number"
-              className="flex-1"
-            />
-            <Button
-              type="button"
-              onClick={onSearch}
-              disabled={!mobileValue || isLoading}
-              size="sm"
-            >
-              {isLoading ? (
-                <Loader2Icon className="h-4 w-4 animate-spin" />
-              ) : (
-                "Search"
-              )}
-            </Button>
-          </div>
+        <div className="flex items-center gap-2">
+          <Input
+            id="mobile-input"
+            aria-label="Mobile Number"
+            value={mobileValue}
+            onChange={(e) => onMobileChange(e.target.value)}
+            placeholder="Enter mobile number"
+            className="flex-1"
+          />
+          <Button
+            type="button"
+            onClick={onSearch}
+            disabled={!mobileValue || isLoading}
+            loading={isLoading}
+          >
+            Search
+          </Button>
         </div>
       </TabsContent>
 
       <TabsContent value="memberId">
-        <div className="space-y-2">
-          <div className="flex gap-2 items-center">
-            <Input
-              id="memberid-input"
-              value={memberIdValue}
-              onChange={(e) => onMemberIdChange(e.target.value)}
-              placeholder="Enter member ID"
-              className="flex-1"
-            />
-            <Button
-              type="button"
-              onClick={onSearch}
-              disabled={!memberIdValue || isLoading}
-              size="sm"
-            >
-              {isLoading ? (
-                <Loader2Icon className="h-4 w-4 animate-spin" />
-              ) : (
-                "Search"
-              )}
-            </Button>
-          </div>
+        <div className="flex items-center gap-2">
+          <Input
+            id="memberid-input"
+            aria-label="Member ID"
+            value={memberIdValue}
+            onChange={(e) => onMemberIdChange(e.target.value)}
+            placeholder="Enter member ID"
+            className="flex-1"
+          />
+          <Button
+            type="button"
+            onClick={onSearch}
+            disabled={!memberIdValue || isLoading}
+            loading={isLoading}
+          >
+            Search
+          </Button>
         </div>
       </TabsContent>
 
@@ -194,19 +184,6 @@ function PayerDiscoveryEntry({
 }: PayerDiscoveryEntryProps) {
   const [payerCode, setPayerCode] = useState("");
   const [policyNumber, setPolicyNumber] = useState(initialMemberId);
-
-  // Portal the payer dropdown into the surrounding dialog/sheet (if any) so it
-  // is not blocked by the modal's focus trap / pointer-events guard.
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(
-    null,
-  );
-  useEffect(() => {
-    const dialog = containerRef.current?.closest(
-      '[role="dialog"]',
-    ) as HTMLElement | null;
-    setPortalContainer(dialog);
-  }, []);
 
   // Query a wide date window so the full registry is returned; the gateway
   // requires both bounds in dd/MM/yyyy format.
@@ -297,12 +274,9 @@ function PayerDiscoveryEntry({
   };
 
   return (
-    <div
-      ref={containerRef}
-      className="space-y-4 rounded-md border bg-muted/30 p-4"
-    >
+    <div className="flex flex-col gap-4 rounded-lg border bg-muted/50 p-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
+        <p className="min-w-0 text-xs text-muted-foreground">
           No policies were found for this member ID. Pick a payer and confirm
           the member ID from the beneficiary's card to discover coverage
           directly with the payer.
@@ -311,19 +285,20 @@ function PayerDiscoveryEntry({
           type="button"
           variant="ghost"
           size="sm"
-          className="shrink-0 gap-1 text-muted-foreground"
+          className="shrink-0"
           onClick={onBack}
         >
-          <ArrowLeftIcon className="h-4 w-4" />
+          <ArrowLeftIcon aria-hidden="true" />
           Back
         </Button>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
+        <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="discovery-payer">
-            Payer <span className="text-red-500">*</span>
+            Payer <span className="text-destructive">*</span>
           </Label>
           <Autocomplete
+            id="discovery-payer"
             options={payerOptions}
             value={payerCode}
             onChange={setPayerCode}
@@ -333,12 +308,11 @@ function PayerDiscoveryEntry({
             }
             noOptionsMessage="No payers found"
             align="start"
-            container={portalContainer}
           />
         </div>
-        <div className="space-y-1.5">
+        <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="discovery-policy-number">
-            Member ID <span className="text-red-500">*</span>
+            Member ID <span className="text-destructive">*</span>
           </Label>
           <Input
             id="discovery-policy-number"
@@ -351,18 +325,12 @@ function PayerDiscoveryEntry({
       <div className="flex justify-end">
         <Button
           type="button"
+          className="w-full sm:w-auto"
           onClick={handleDiscover}
           disabled={!canSubmit}
-          size="sm"
+          loading={isDiscovering}
         >
-          {isDiscovering ? (
-            <>
-              <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-              Discovering…
-            </>
-          ) : (
-            "Discover Policies"
-          )}
+          {isDiscovering ? "Discovering…" : "Discover Policies"}
         </Button>
       </div>
     </div>

@@ -2,24 +2,35 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { FingerprintIcon, ScanEyeIcon, ScanFaceIcon } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, toast } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { QRCodeSVG } from "qrcode.react";
+import { Spinner } from "@/components/ui/spinner";
 import { apis } from "@/apis";
 import { useMutation } from "@tanstack/react-query";
 
 type BiometricAuthMode = "FINGERPRINT" | "IRIS" | "FACE_AUTH";
 type BiometricProcess = "Preauth" | "Discharge";
 type DialogMode = "fingerprint" | "iris" | "face";
+type CaptureStatus = "idle" | "pending" | "success" | "error";
 
 const MAX_FACE_RETRIES = 3;
 const FACE_POLL_INTERVAL_MS = 10000;
+
+const STATUS_ICON_CLASS: Record<CaptureStatus, string> = {
+  idle: "text-muted-foreground",
+  pending: "text-muted-foreground",
+  success: "text-primary",
+  error: "text-destructive",
+};
 
 export interface BiometricVerificationDialogProps {
   open: boolean;
@@ -368,11 +379,129 @@ export const BiometricVerificationDialog: FC<
     onOpenChange(nextOpen);
   };
 
+  const BiometricIcon = mode === "iris" ? ScanEyeIcon : FingerprintIcon;
+
+  const biometricPanel = (
+    <div className="flex flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-6">
+      <div className="flex size-24 items-center justify-center rounded-full bg-muted">
+        <BiometricIcon
+          className={cn("size-10", STATUS_ICON_CLASS[biometricStatus])}
+          aria-hidden="true"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1 text-center empty:hidden">
+        {initMutation.isPending && (
+          <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Spinner className="shrink-0" />
+            Initializing biometric session...
+          </p>
+        )}
+        {initMutation.isSuccess && !!txnId && (
+          <p className="text-sm text-muted-foreground">
+            {mode === "iris"
+              ? "Ready to scan iris."
+              : "Ready to scan fingerprint."}
+          </p>
+        )}
+        {verifyMutation.isPending && (
+          <p className="text-sm text-muted-foreground">
+            Verifying biometric data...
+          </p>
+        )}
+        {verifyMutation.isSuccess && (
+          <p className="text-sm text-primary">
+            Biometric verification completed.
+          </p>
+        )}
+        {(initMutation.isError || captureMutation.isError) && (
+          <p className="text-sm text-destructive">
+            Please retry biometric verification.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+
+  const facePanel = (
+    <div className="flex flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-6">
+      {faceInitMutation.isSuccess && faceTxnId && !faceError ? (
+        <>
+          {faceAuthUrl ? (
+            // The margin keeps a light quiet zone around the code, which it
+            // needs to scan on a dark theme.
+            <QRCodeSVG
+              value={`${faceAuthUrl}?txnId=${faceTxnId}`}
+              marginSize={4}
+              className="size-56 rounded-lg"
+            />
+          ) : (
+            <div className="rounded-md bg-muted p-4 text-center text-xs text-muted-foreground">
+              Face auth URL is not configured. Transaction ID:
+              <span className="mt-1 block font-mono break-all text-foreground">
+                {faceTxnId}
+              </span>
+            </div>
+          )}
+          <p className="flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+            {isFaceVerifying && <Spinner className="shrink-0" />}
+            {isFaceVerifying
+              ? "Verifying face data..."
+              : "Scan this QR with the ABHA app and complete face capture."}
+          </p>
+        </>
+      ) : (
+        <div className="flex size-24 items-center justify-center rounded-full bg-muted">
+          <ScanFaceIcon
+            className={cn("size-10", STATUS_ICON_CLASS[faceStatus])}
+            aria-hidden="true"
+          />
+        </div>
+      )}
+
+      <div className="flex flex-col gap-1 text-center empty:hidden">
+        {faceInitMutation.isPending && (
+          <p className="text-sm text-muted-foreground">
+            Initializing face authentication...
+          </p>
+        )}
+        {verifyMutation.isSuccess && (
+          <p className="text-sm text-primary">Face verification completed.</p>
+        )}
+        {faceError && <p className="text-sm text-destructive">{faceError}</p>}
+      </div>
+    </div>
+  );
+
+  const primaryAction =
+    mode !== "face" ? (
+      <Button
+        type="button"
+        onClick={() => {
+          captureMutation.mutate(biometricAuthMode);
+        }}
+        loading={captureMutation.isPending || verifyMutation.isPending}
+        disabled={!txnId || initMutation.isPending}
+      >
+        {mode === "iris" ? "Scan Iris" : "Scan Fingerprint"}
+      </Button>
+    ) : showFaceInitButton ? (
+      <Button
+        type="button"
+        onClick={handleFaceInit}
+        loading={faceInitMutation.isPending}
+      >
+        {faceRetryCount === 0
+          ? "Initiate Face Authentication"
+          : "Retry Face Authentication"}
+      </Button>
+    ) : null;
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="max-w-md"
-        hideCloseButton
+        className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+        showCloseButton={false}
         onPointerDownOutside={(e) => {
           if (!verifySucceededRef.current) {
             e.preventDefault();
@@ -384,7 +513,7 @@ export const BiometricVerificationDialog: FC<
           }
         }}
       >
-        <DialogHeader>
+        <DialogHeader className="pr-0">
           <DialogTitle>Consent Verification</DialogTitle>
           <DialogDescription>
             Verify the patient&apos;s consent using a fingerprint scan, iris
@@ -392,212 +521,43 @@ export const BiometricVerificationDialog: FC<
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-2 rounded-md bg-secondary-100 p-1">
-            <button
-              type="button"
-              onClick={() => handleModeChange("fingerprint")}
+        {/* Manual activation: switching mode starts a gateway session, so it
+            must take a click / Enter, as it did with the buttons it replaces. */}
+        <Tabs
+          value={mode}
+          onValueChange={(value) => handleModeChange(value as DialogMode)}
+          activationMode="manual"
+          className="gap-4"
+        >
+          <TabsList className="w-full">
+            <TabsTrigger
+              value="fingerprint"
               disabled={verifyMutation.isPending}
-              className={cn(
-                "flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                mode === "fingerprint"
-                  ? "bg-white text-primary-700 shadow-sm"
-                  : "text-secondary-600 hover:text-secondary-800",
-              )}
             >
-              <FingerprintIcon className="h-4 w-4" />
+              <FingerprintIcon aria-hidden="true" />
               Fingerprint
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeChange("iris")}
-              disabled={verifyMutation.isPending}
-              className={cn(
-                "flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                mode === "iris"
-                  ? "bg-white text-primary-700 shadow-sm"
-                  : "text-secondary-600 hover:text-secondary-800",
-              )}
-            >
-              <ScanEyeIcon className="h-4 w-4" />
+            </TabsTrigger>
+            <TabsTrigger value="iris" disabled={verifyMutation.isPending}>
+              <ScanEyeIcon aria-hidden="true" />
               Iris
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeChange("face")}
-              disabled={verifyMutation.isPending}
-              className={cn(
-                "flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                mode === "face"
-                  ? "bg-white text-primary-700 shadow-sm"
-                  : "text-secondary-600 hover:text-secondary-800",
-              )}
-            >
-              <ScanFaceIcon className="h-4 w-4" />
+            </TabsTrigger>
+            <TabsTrigger value="face" disabled={verifyMutation.isPending}>
+              <ScanFaceIcon aria-hidden="true" />
               Face
-            </button>
-          </div>
+            </TabsTrigger>
+          </TabsList>
 
-          {mode !== "face" && (
-            <div className="rounded-md border border-dashed p-6">
-              <div className="flex flex-col items-center justify-center gap-4">
-                <div
-                  className={cn(
-                    "flex h-24 w-24 items-center justify-center rounded-full bg-primary-50",
-                    biometricStatus === "success" && "bg-green-50",
-                    biometricStatus === "error" && "bg-red-50",
-                  )}
-                >
-                  {mode === "iris" ? (
-                    <ScanEyeIcon
-                      className={cn(
-                        "h-10 w-10",
-                        biometricStatus === "success" && "text-green-600",
-                        biometricStatus === "error" && "text-red-600",
-                        ["idle", "pending"].includes(biometricStatus) &&
-                          "text-primary-500",
-                      )}
-                    />
-                  ) : (
-                    <FingerprintIcon
-                      className={cn(
-                        "h-10 w-10",
-                        biometricStatus === "success" && "text-green-600",
-                        biometricStatus === "error" && "text-red-600",
-                        ["idle", "pending"].includes(biometricStatus) &&
-                          "text-primary-500",
-                      )}
-                    />
-                  )}
-                </div>
+          <TabsContent value="fingerprint">{biometricPanel}</TabsContent>
+          <TabsContent value="iris">{biometricPanel}</TabsContent>
+          <TabsContent value="face">{facePanel}</TabsContent>
+        </Tabs>
 
-                <div className="text-center">
-                  {initMutation.isPending && (
-                    <p className="text-sm text-secondary-600">
-                      Initializing biometric session...
-                    </p>
-                  )}
-                  {initMutation.isSuccess && !!txnId && (
-                    <p className="text-sm text-secondary-600">
-                      {mode === "iris"
-                        ? "Ready to scan iris."
-                        : "Ready to scan fingerprint."}
-                    </p>
-                  )}
-                  {verifyMutation.isPending && (
-                    <p className="text-sm text-secondary-600">
-                      Verifying biometric data...
-                    </p>
-                  )}
-                  {verifyMutation.isSuccess && (
-                    <p className="text-sm text-green-700">
-                      Biometric verification completed.
-                    </p>
-                  )}
-                  {(initMutation.isError || captureMutation.isError) && (
-                    <p className="text-sm text-red-600">
-                      Please retry biometric verification.
-                    </p>
-                  )}
-                </div>
-
-                <Button
-                  type="button"
-                  onClick={() => {
-                    captureMutation.mutate(biometricAuthMode);
-                  }}
-                  loading={
-                    captureMutation.isPending || verifyMutation.isPending
-                  }
-                  disabled={!txnId || initMutation.isPending}
-                >
-                  {mode === "iris" ? "Scan Iris" : "Scan Fingerprint"}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {mode === "face" && (
-            <div className="rounded-md border border-dashed p-6">
-              <div className="flex flex-col items-center justify-center gap-4">
-                {faceInitMutation.isSuccess && faceTxnId && !faceError ? (
-                  <>
-                    {faceAuthUrl ? (
-                      <QRCodeSVG
-                        value={`${faceAuthUrl}?txnId=${faceTxnId}`}
-                        className="size-56 rounded-lg"
-                      />
-                    ) : (
-                      <div className="rounded-md bg-secondary-50 p-4 text-center text-xs text-secondary-600">
-                        Face auth URL is not configured. Transaction ID:
-                        <span className="mt-1 block break-all font-mono text-secondary-800">
-                          {faceTxnId}
-                        </span>
-                      </div>
-                    )}
-                    <p className="text-center text-sm text-secondary-600">
-                      {isFaceVerifying
-                        ? "Verifying face data..."
-                        : "Scan this QR with the ABHA app and complete face capture."}
-                    </p>
-                  </>
-                ) : (
-                  <div
-                    className={cn(
-                      "flex h-24 w-24 items-center justify-center rounded-full bg-primary-50",
-                      faceStatus === "success" && "bg-green-50",
-                      faceStatus === "error" && "bg-red-50",
-                    )}
-                  >
-                    <ScanFaceIcon
-                      className={cn(
-                        "h-10 w-10",
-                        faceStatus === "success" && "text-green-600",
-                        faceStatus === "error" && "text-red-600",
-                        ["idle", "pending"].includes(faceStatus) &&
-                          "text-primary-500",
-                      )}
-                    />
-                  </div>
-                )}
-
-                <div className="text-center">
-                  {faceInitMutation.isPending && (
-                    <p className="text-sm text-secondary-600">
-                      Initializing face authentication...
-                    </p>
-                  )}
-                  {verifyMutation.isSuccess && (
-                    <p className="text-sm text-green-700">
-                      Face verification completed.
-                    </p>
-                  )}
-                  {faceError && (
-                    <p className="text-sm text-red-600">{faceError}</p>
-                  )}
-                </div>
-
-                {showFaceInitButton && (
-                  <Button
-                    type="button"
-                    onClick={handleFaceInit}
-                    loading={faceInitMutation.isPending}
-                  >
-                    {faceRetryCount === 0
-                      ? "Initiate Face Authentication"
-                      : "Retry Face Authentication"}
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {onBypass && (
-            <div className="flex justify-center">
+        {(onBypass || primaryAction) && (
+          <DialogFooter>
+            {onBypass && (
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={() => {
                   verifySucceededRef.current = true;
                   onBypass();
@@ -605,9 +565,10 @@ export const BiometricVerificationDialog: FC<
               >
                 Skip Verification
               </Button>
-            </div>
-          )}
-        </div>
+            )}
+            {primaryAction}
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

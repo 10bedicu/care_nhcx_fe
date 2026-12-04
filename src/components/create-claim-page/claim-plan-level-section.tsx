@@ -2,15 +2,26 @@ import {
   AlertCircleIcon,
   CheckCircle2Icon,
   ChevronDownIcon,
-  ChevronRightIcon,
-  ClipboardListIcon,
   FileTextIcon,
   LockIcon,
   PaperclipIcon,
   PlusIcon,
   TrashIcon,
+  XIcon,
 } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   FieldPath,
   UseFormReturn,
@@ -244,6 +255,7 @@ function PlanLevelDocCard({
       )?.display ?? "Document");
 
   const categoryLabel = requirement ? reqCategoryLabel(requirement) : "";
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const currentFile = form.watch(
     `supporting_info.${mainInfoIndex}.value_file` as FieldPath<
@@ -320,9 +332,7 @@ function PlanLevelDocCard({
   const hasFile = !!(currentFile || valueAttachment);
 
   return (
-    <Card
-      className={cn("border-l-4 border-l-primary/30", locked && "opacity-90")}
-    >
+    <Card size="sm" className={cn(locked && "opacity-90")}>
       <fieldset
         disabled={locked}
         className={cn(
@@ -330,38 +340,35 @@ function PlanLevelDocCard({
           locked && "pointer-events-none",
         )}
       >
-        <CardHeader className="pb-2 pt-3 px-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="font-medium text-sm leading-snug">{label}</p>
-              {categoryLabel && (
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {categoryLabel}
-                </p>
-              )}
-            </div>
+        <CardHeader>
+          <CardTitle className="min-w-0 self-center wrap-anywhere">
+            {label}
+          </CardTitle>
+          {categoryLabel && (
+            <CardDescription className="text-xs">
+              {categoryLabel}
+            </CardDescription>
+          )}
+          <CardAction>
             {locked ? (
-              <Badge
-                variant="outline"
-                className="shrink-0 gap-1 border-muted-foreground/30 text-muted-foreground"
-              >
-                <LockIcon className="w-3 h-3" />
+              <Badge variant="secondary">
+                <LockIcon aria-hidden="true" />
                 From previous claim
               </Badge>
             ) : (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="h-7 w-7 shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+                size="icon-sm"
+                aria-label="Remove document"
                 onClick={onRemove}
               >
-                <TrashIcon className="w-3.5 h-3.5" />
+                <TrashIcon className="text-destructive" />
               </Button>
             )}
-          </div>
+          </CardAction>
         </CardHeader>
-        <CardContent className="px-4 pb-3 space-y-2">
+        <CardContent className="flex flex-col gap-3">
           <Input
             placeholder="Enter a comment…"
             value={valueString ?? ""}
@@ -393,40 +400,44 @@ function PlanLevelDocCard({
           {!valueString && (
             <>
               {hasFile ? (
-                <div className="flex items-center gap-2 rounded-md bg-green-50 px-2 py-1.5">
-                  <PaperclipIcon className="w-3.5 h-3.5 text-green-600" />
-                  <span className="text-xs font-medium text-green-700 flex-1">
+                <div className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">
+                  <FileTextIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                  <span className="min-w-0 flex-1 truncate font-medium">
                     {currentFile?.name ?? "File attached"}
                   </span>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-5 px-1.5 text-xs text-muted-foreground hover:text-destructive"
+                    size="icon-sm"
+                    aria-label="Remove"
                     onClick={clearFile}
                   >
-                    Remove
+                    <XIcon />
                   </Button>
                 </div>
               ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs relative"
-                  asChild
-                >
-                  <span>
-                    <PaperclipIcon className="w-3 h-3 mr-1" />
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden"
+                    onChange={handleFileChange}
+                    accept={ALLOWED_UPLOAD_ACCEPT}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="self-start"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <PaperclipIcon />
                     Attach file
-                    <input
-                      type="file"
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                      onChange={handleFileChange}
-                      accept={ALLOWED_UPLOAD_ACCEPT}
-                    />
-                  </span>
-                </Button>
+                  </Button>
+                </>
               )}
             </>
           )}
@@ -450,32 +461,25 @@ function DocStatusRow({
   const catLabel = reqCategoryLabel(req);
 
   return (
-    <div
-      className={cn(
-        "flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm",
-        status === "satisfied" && "bg-green-50 text-green-800",
-        status !== "satisfied" &&
-          isRequired &&
-          "bg-red-50 text-red-800",
-        status !== "satisfied" &&
-          !isRequired &&
-          "bg-blue-50 text-blue-800"
-      )}
-    >
-      <div className="flex items-center gap-1.5 min-w-0">
+    <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-2 text-sm">
+      <div className="flex min-w-0 items-center gap-2">
         {status === "satisfied" ? (
-          <CheckCircle2Icon className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
+          <CheckCircle2Icon
+            aria-hidden="true"
+            className="size-4 shrink-0 text-green-600"
+          />
         ) : (
           <AlertCircleIcon
+            aria-hidden="true"
             className={cn(
-              "w-3.5 h-3.5 flex-shrink-0",
-              isRequired ? "text-red-600" : "text-blue-500"
+              "size-4 shrink-0",
+              isRequired ? "text-destructive" : "text-blue-600",
             )}
           />
         )}
         <span className="truncate">
           {label}{" "}
-          <span className="opacity-60 text-xs">({catLabel})</span>
+          <span className="text-xs text-muted-foreground">({catLabel})</span>
         </span>
       </div>
       {status === "missing" && (
@@ -483,30 +487,23 @@ function DocStatusRow({
           type="button"
           variant="outline"
           size="sm"
-          className={cn(
-            "h-6 text-xs px-2 shrink-0 bg-white",
-            isRequired
-              ? "border-red-300 hover:bg-red-50"
-              : "border-blue-300 hover:bg-blue-50"
-          )}
+          className="shrink-0"
           onClick={(e) => {
             e.stopPropagation();
             onAdd(req);
           }}
         >
-          <PlusIcon className="w-3 h-3 mr-0.5" />
+          <PlusIcon />
           Add
         </Button>
       )}
       {status === "incomplete" && (
-        <span
-          className={cn(
-            "text-xs shrink-0 font-medium",
-            isRequired ? "text-red-600" : "text-blue-600"
-          )}
+        <Badge
+          variant={isRequired ? "destructive" : "secondary"}
+          className="shrink-0"
         >
           Upload required
-        </span>
+        </Badge>
       )}
     </div>
   );
@@ -701,87 +698,90 @@ export function PlanLevelSupportingInfoSection({
     return null;
 
   return (
-    <div className="space-y-3">
-      <button
-        type="button"
-        className={cn(
-          "w-full flex items-center justify-between px-4 py-3 rounded-lg border transition-colors hover:bg-muted/50",
-          showValidationIssue && "border-red-500 bg-red-50/50",
-        )}
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <div className="flex items-center gap-2">
-          {isExpanded ? (
-            <ChevronDownIcon className="w-4 h-4 text-muted-foreground" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4 text-muted-foreground" />
+    <Collapsible asChild open={isExpanded} onOpenChange={setIsExpanded}>
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h3 className="text-lg font-semibold">
+            <CollapsibleTrigger className="group flex w-full items-center justify-between gap-3 text-left">
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span>Plan-Level Supporting Information</span>
+                {!showValidationIssue && planLevelEntries.length > 0 && (
+                  <Badge variant="secondary">
+                    {planLevelEntries.length} added
+                  </Badge>
+                )}
+                <SectionValidationBadges
+                  counts={planDocValidation}
+                  requiredLabel={(count) =>
+                    `${count} doc${count > 1 ? "s" : ""} required`
+                  }
+                />
+              </span>
+              <span className="flex shrink-0 items-center gap-2 font-normal">
+                {isExtensionsLoading && (
+                  <InlineLoading label="Loading requirements…" />
+                )}
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-5 text-muted-foreground transition-transform group-hover:text-foreground",
+                    isExpanded && "rotate-180",
+                  )}
+                />
+              </span>
+            </CollapsibleTrigger>
+          </h3>
+          {(errorFieldState.error?.message || errorField.value) && (
+            <p className="text-sm text-destructive">
+              {errorFieldState.error?.message || (errorField.value as string)}
+            </p>
           )}
-          <FileTextIcon className="w-4 h-4 text-primary" />
-          <span className="font-medium text-sm">
-            Plan-Level Supporting Information
-          </span>
-          {!showValidationIssue && planLevelEntries.length > 0 && (
-            <Badge variant="secondary" className="text-xs">
-              {planLevelEntries.length} added
-            </Badge>
-          )}
-          <SectionValidationBadges
-            counts={planDocValidation}
-            requiredLabel={(count) =>
-              `${count} doc${count > 1 ? "s" : ""} required`
-            }
-          />
         </div>
-        {isExtensionsLoading && <InlineLoading label="Loading requirements…" />}
-      </button>
 
-      {(errorFieldState.error?.message || errorField.value) && (
-        <p className="text-sm font-medium text-red-600 px-1">
-          {errorFieldState.error?.message || (errorField.value as string)}
-        </p>
-      )}
-
-      {isExpanded && (
-        <div className="space-y-4 pl-4 border-l-2 border-muted ml-2">
+        <CollapsibleContent className="flex flex-col gap-4">
           {requiredStatuses.length > 0 && (
-            <div className="rounded-lg border bg-card p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Required Documents
-              </p>
-              <div className="space-y-1.5">
-                {requiredStatuses.map(({ req, status }) => (
-                  <DocStatusRow
-                    key={req.id}
-                    req={req}
-                    status={status}
-                    onAdd={addDocForReq}
-                  />
-                ))}
-              </div>
-            </div>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-2 pt-4">
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  Required Documents
+                </p>
+                <div className="divide-y divide-border rounded-md border">
+                  {requiredStatuses.map(({ req, status }) => (
+                    <DocStatusRow
+                      key={req.id}
+                      req={req}
+                      status={status}
+                      onAdd={addDocForReq}
+                    />
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           )}
 
           {optionalStatuses.length > 0 && (
-            <div className="rounded-lg border bg-card p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Optional Documents
-              </p>
-              <div className="space-y-1.5">
-                {optionalStatuses.map(({ req, status }) => (
-                  <DocStatusRow
-                    key={req.id}
-                    req={req}
-                    status={status}
-                    onAdd={addDocForReq}
-                  />
-                ))}
-              </div>
-            </div>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-2 pt-4">
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  Optional Documents
+                </p>
+                <div className="divide-y divide-border rounded-md border">
+                  {optionalStatuses.map(({ req, status }) => (
+                    <DocStatusRow
+                      key={req.id}
+                      req={req}
+                      status={status}
+                      onAdd={addDocForReq}
+                    />
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           )}
 
           {planLevelEntries.length > 0 && (
-            <div className="space-y-3">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            <div className="flex flex-col gap-3">
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Added Documents
               </p>
               {planLevelEntries.map((entry) => {
@@ -806,9 +806,9 @@ export function PlanLevelSupportingInfoSection({
               })}
             </div>
           )}
-        </div>
-      )}
-    </div>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }
 
@@ -1082,84 +1082,89 @@ export function PlanLevelQuestionnairesSection({
     isExtensionsLoading || (questionnaireReqs.length > 0 && !allDetailsLoaded);
 
   return (
-    <div className="space-y-3">
-      <button
-        type="button"
-        className={cn(
-          "w-full flex items-center justify-between px-4 py-3 rounded-lg border transition-colors hover:bg-muted/50",
-          showValidationIssue && "border-red-500 bg-red-50/50",
-        )}
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <div className="flex items-center gap-2">
-          {isExpanded ? (
-            <ChevronDownIcon className="w-4 h-4 text-muted-foreground" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4 text-muted-foreground" />
+    <Collapsible asChild open={isExpanded} onOpenChange={setIsExpanded}>
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h3 className="text-lg font-semibold">
+            <CollapsibleTrigger className="group flex w-full items-center justify-between gap-3 text-left">
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span>Plan-Level Questionnaires</span>
+                {!showValidationIssue && planQREntries.length > 0 && (
+                  <Badge variant="secondary">
+                    {planQREntries.length} added
+                  </Badge>
+                )}
+                <SectionValidationBadges counts={questionnaireValidation} />
+              </span>
+              <span className="flex shrink-0 items-center gap-2 font-normal">
+                {isLoadingDetails && (
+                  <InlineLoading label="Loading questionnaires…" />
+                )}
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-5 text-muted-foreground transition-transform group-hover:text-foreground",
+                    isExpanded && "rotate-180",
+                  )}
+                />
+              </span>
+            </CollapsibleTrigger>
+          </h3>
+          {(errorFieldState.error?.message || errorField.value) && (
+            <p className="text-sm text-destructive">
+              {errorFieldState.error?.message || (errorField.value as string)}
+            </p>
           )}
-          <ClipboardListIcon className="w-4 h-4 text-primary" />
-          <span className="font-medium text-sm">Plan-Level Questionnaires</span>
-          {!showValidationIssue && planQREntries.length > 0 && (
-            <Badge variant="secondary" className="text-xs">
-              {planQREntries.length} added
-            </Badge>
-          )}
-          <SectionValidationBadges counts={questionnaireValidation} />
         </div>
-        {isLoadingDetails && <InlineLoading label="Loading questionnaires…" />}
-      </button>
 
-      {(errorFieldState.error?.message || errorField.value) && (
-        <p className="text-sm font-medium text-red-600 px-1">
-          {errorFieldState.error?.message || (errorField.value as string)}
-        </p>
-      )}
-
-      {isExpanded && (
-        <div className="space-y-4 pl-4 border-l-2 border-muted ml-2">
+        <CollapsibleContent className="flex flex-col gap-4">
           {requiredStatuses.length > 0 && (
-            <div className="rounded-lg border bg-card p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Required Questionnaires
-              </p>
-              <div className="space-y-1.5">
-                {requiredStatuses.map(({ req, status }) => (
-                  <QuestionnaireRequirementRow
-                    key={req.id}
-                    label={req.questionnaire?.title ?? reqLabel(req)}
-                    status={status}
-                    isRequired
-                    isLoading={!getDetailForReq(req)}
-                    onAdd={() => addQuestionnaireForReq(req)}
-                  />
-                ))}
-              </div>
-            </div>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-2 pt-4">
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  Required Questionnaires
+                </p>
+                <div className="divide-y divide-border rounded-md border">
+                  {requiredStatuses.map(({ req, status }) => (
+                    <QuestionnaireRequirementRow
+                      key={req.id}
+                      label={req.questionnaire?.title ?? reqLabel(req)}
+                      status={status}
+                      isRequired
+                      isLoading={!getDetailForReq(req)}
+                      onAdd={() => addQuestionnaireForReq(req)}
+                    />
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           )}
 
           {optionalStatuses.length > 0 && (
-            <div className="rounded-lg border bg-card p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Optional Questionnaires
-              </p>
-              <div className="space-y-1.5">
-                {optionalStatuses.map(({ req, status }) => (
-                  <QuestionnaireRequirementRow
-                    key={req.id}
-                    label={req.questionnaire?.title ?? reqLabel(req)}
-                    status={status}
-                    isRequired={false}
-                    isLoading={!getDetailForReq(req)}
-                    onAdd={() => addQuestionnaireForReq(req)}
-                  />
-                ))}
-              </div>
-            </div>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-2 pt-4">
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  Optional Questionnaires
+                </p>
+                <div className="divide-y divide-border rounded-md border">
+                  {optionalStatuses.map(({ req, status }) => (
+                    <QuestionnaireRequirementRow
+                      key={req.id}
+                      label={req.questionnaire?.title ?? reqLabel(req)}
+                      status={status}
+                      isRequired={false}
+                      isLoading={!getDetailForReq(req)}
+                      onAdd={() => addQuestionnaireForReq(req)}
+                    />
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           )}
 
           {planQREntries.length > 0 && (
-            <div className="space-y-4">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            <div className="flex flex-col gap-3">
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Added Questionnaires
               </p>
               {planQREntries.map((qr) => {
@@ -1184,8 +1189,8 @@ export function PlanLevelQuestionnairesSection({
               })}
             </div>
           )}
-        </div>
-      )}
-    </div>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }

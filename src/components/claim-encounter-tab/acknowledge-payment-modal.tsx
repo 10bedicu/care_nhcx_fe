@@ -1,17 +1,22 @@
-import { Card, CardContent } from "../ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { FC, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "../ui/button";
-import { CheckCircleIcon } from "lucide-react";
-import { Input } from "../ui/input";
+import { AlertTriangleIcon, CheckCircleIcon } from "lucide-react";
 import { Label } from "../ui/label";
 import { PaymentNotice } from "@/types/payment";
 import { Task } from "@/types/task";
@@ -87,175 +92,134 @@ const AcknowledgePaymentModal: FC<AcknowledgePaymentModalProps> = ({
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <CheckCircleIcon className="w-5 h-5" />
+          <CheckCircleIcon aria-hidden="true" />
           Acknowledge Payment
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold">
-            Acknowledge Payment
-          </DialogTitle>
+          <DialogTitle>Acknowledge Payment</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Card className="flex flex-col">
-            <CardContent className="p-4">
-              <div className="space-y-4">
-                <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
-                  <h3 className="text-sm font-semibold text-blue-900 mb-2">
-                    Payment Summary
-                  </h3>
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-blue-700">
-                        Expected Amount:
-                      </span>
-                      <span className="text-lg font-bold text-blue-900">
-                        {formatCurrency(
-                          expectedAmount,
-                          paymentNotice.payment_amount?.currency,
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-blue-700">
-                        Payment Date:
-                      </span>
-                      <span className="text-sm text-blue-900">
-                        {paymentNotice.payment_date
-                          ? new Date(
-                              paymentNotice.payment_date,
-                            ).toLocaleDateString()
-                          : "N/A"}
-                      </span>
-                    </div>
-                    {paymentNotice.payment_identifier && (
-                      <div className="flex justify-between items-center">
-                        <span className="text-sm text-blue-700">
-                          Payment ID:
-                        </span>
-                        <span className="text-sm font-mono text-blue-900">
-                          {paymentNotice.payment_identifier}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div>
-                    <Label
-                      htmlFor="acknowledged_amount"
-                      className="text-sm font-medium"
-                    >
-                      Amount Received
-                    </Label>
-                    <div className="relative mt-1">
-                      <Input
-                        id="acknowledged_amount"
-                        placeholder="Enter the amount you received"
-                        className="pr-12"
-                        onKeyPress={(e) => {
-                          const allowedKeys = [
-                            "0",
-                            "1",
-                            "2",
-                            "3",
-                            "4",
-                            "5",
-                            "6",
-                            "7",
-                            "8",
-                            "9",
-                            ".",
-                            "Backspace",
-                            "Delete",
-                            "Tab",
-                            "Enter",
-                            "ArrowLeft",
-                            "ArrowRight",
-                            "ArrowUp",
-                            "ArrowDown",
-                          ];
-                          if (!allowedKeys.includes(e.key)) {
-                            e.preventDefault();
-                          }
-                          if (
-                            e.key === "." &&
-                            (e.target as HTMLInputElement).value.includes(".")
-                          ) {
-                            e.preventDefault();
-                          }
-                        }}
-                        {...form.register("acknowledged_amount", {
-                          valueAsNumber: true,
-                        })}
-                      />
-                      <div className="absolute inset-y-0 right-0 flex items-center pr-3">
-                        <span className="text-gray-500 text-sm font-medium">
-                          {paymentNotice.payment_amount?.currency || "INR"}
-                        </span>
-                      </div>
-                    </div>
-                    {form.formState.errors.acknowledged_amount && (
-                      <p className="text-sm text-red-600 mt-1">
-                        {form.formState.errors.acknowledged_amount.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div
-                    className={`rounded-lg p-3 border ${
-                      isAmountMatching
-                        ? "bg-green-50 border-green-200"
-                        : "bg-yellow-50 border-yellow-200"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <CheckCircleIcon
-                        className={`w-4 h-4 ${
-                          isAmountMatching
-                            ? "text-green-600"
-                            : "text-yellow-600"
-                        }`}
-                      />
-                      <span
-                        className={`text-sm font-medium ${
-                          isAmountMatching
-                            ? "text-green-800"
-                            : "text-yellow-800"
-                        }`}
-                      >
-                        {isAmountMatching
-                          ? "Amount matches expected payment"
-                          : "Amount differs from expected payment"}
-                      </span>
-                    </div>
-                    {!isAmountMatching && (
-                      <p className="text-xs text-yellow-700 mt-1">
-                        Please verify the amount received matches the expected
-                        payment
-                      </p>
-                    )}
-                  </div>
-                </div>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="flex flex-col gap-4"
+        >
+          <div className="flex flex-col gap-2 rounded-lg border bg-muted/50 p-4">
+            <h3 className="text-sm font-semibold">Payment Summary</h3>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm text-muted-foreground">
+                Expected Amount:
+              </span>
+              <span className="text-base font-semibold tabular-nums">
+                {formatCurrency(
+                  expectedAmount,
+                  paymentNotice.payment_amount?.currency,
+                )}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm text-muted-foreground">
+                Payment Date:
+              </span>
+              <span className="text-sm font-medium">
+                {paymentNotice.payment_date
+                  ? new Date(paymentNotice.payment_date).toLocaleDateString()
+                  : "N/A"}
+              </span>
+            </div>
+            {paymentNotice.payment_identifier && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-muted-foreground">
+                  Payment ID:
+                </span>
+                <span className="font-mono text-sm font-medium wrap-anywhere">
+                  {paymentNotice.payment_identifier}
+                </span>
               </div>
-            </CardContent>
-          </Card>
+            )}
+          </div>
 
-          <div className="flex justify-end space-x-2 pt-4">
-            <Button
-              type="submit"
-              className="flex items-center space-x-2"
-              disabled={isPending || !isAmountMatching}
-            >
-              <CheckCircleIcon className="w-4 h-4" />
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="acknowledged_amount">Amount Received</Label>
+            <InputGroup>
+              <InputGroupInput
+                id="acknowledged_amount"
+                placeholder="Enter the amount you received"
+                aria-invalid={!!form.formState.errors.acknowledged_amount}
+                onKeyPress={(e) => {
+                  const allowedKeys = [
+                    "0",
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                    "6",
+                    "7",
+                    "8",
+                    "9",
+                    ".",
+                    "Backspace",
+                    "Delete",
+                    "Tab",
+                    "Enter",
+                    "ArrowLeft",
+                    "ArrowRight",
+                    "ArrowUp",
+                    "ArrowDown",
+                  ];
+                  if (!allowedKeys.includes(e.key)) {
+                    e.preventDefault();
+                  }
+                  if (
+                    e.key === "." &&
+                    (e.target as HTMLInputElement).value.includes(".")
+                  ) {
+                    e.preventDefault();
+                  }
+                }}
+                {...form.register("acknowledged_amount", {
+                  valueAsNumber: true,
+                })}
+              />
+              <InputGroupAddon align="inline-end">
+                {paymentNotice.payment_amount?.currency || "INR"}
+              </InputGroupAddon>
+            </InputGroup>
+            {form.formState.errors.acknowledged_amount && (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.acknowledged_amount.message}
+              </p>
+            )}
+          </div>
+
+          <Alert variant={isAmountMatching ? "success" : "warning"}>
+            {isAmountMatching ? (
+              <CheckCircleIcon aria-hidden="true" />
+            ) : (
+              <AlertTriangleIcon aria-hidden="true" />
+            )}
+            <AlertTitle>
+              {isAmountMatching
+                ? "Amount matches expected payment"
+                : "Amount differs from expected payment"}
+            </AlertTitle>
+            {!isAmountMatching && (
+              <AlertDescription>
+                Please verify the amount received matches the expected payment
+              </AlertDescription>
+            )}
+          </Alert>
+
+          <DialogFooter>
+            <Button type="submit" disabled={isPending || !isAmountMatching}>
+              <CheckCircleIcon aria-hidden="true" />
               <span>
                 {isPending ? "Acknowledging..." : "Acknowledge Payment"}
               </span>
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

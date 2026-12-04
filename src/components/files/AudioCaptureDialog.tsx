@@ -1,8 +1,8 @@
 import { CheckIcon, HistoryIcon, MicIcon, XIcon } from "lucide-react";
+import { cn, toast } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 
-import { Link } from "raviger";
-import { toast } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { useTimer } from "@/hooks/use-timer";
 import { useTranslation } from "react-i18next";
 import useVoiceRecorder from "@/hooks/use-voice-recorder";
@@ -13,6 +13,11 @@ export interface AudioCaptureDialogProps {
   onCapture: (file: File, fileName: string) => void;
   autoRecord?: boolean;
 }
+
+// The overlay is dark in every theme, so its controls are tinted from their
+// own (white) text colour and not from the surface tokens.
+const onScrimButton =
+  "bg-current/10 text-white hover:bg-current/20 hover:text-white";
 
 export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
   type Status =
@@ -116,68 +121,81 @@ export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
 
   return (
     <div
-      className={`inset-0 bg-black/70 backdrop-blur transition-all ${
+      className={cn(
+        "fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-black/70 p-6 text-center backdrop-blur-sm transition-all",
         show ? "visible opacity-100" : "invisible opacity-0"
-      } fixed z-50 flex flex-col items-center justify-center gap-8 p-6 text-center`}
+      )}
     >
       {status === "PERMISSION_DENIED" && (
         <div>
           <h2 className="font-bold text-white">
             {t("audio__allow_permission")}
           </h2>
-          <div className="text-secondary-200">
+          <div className="text-white/80">
             {t("audio__allow_permission_helper")}{" "}
             {/* TODO: find a better link that supports all browsers */}
-            <Link
+            <a
               href="https://support.google.com/chrome/answer/2693767?hl=en&co=GENIE.Platform%3DAndroid"
               target="_blank"
-              className="text-blue-400 underline"
+              rel="noopener noreferrer"
+              className="text-white underline underline-offset-4"
             >
               {t("audio__allow_permission_button")}
-            </Link>
+            </a>
           </div>
         </div>
       )}
       {status === "WAITING_TO_RECORD" && (
         <div>
           <h2 className="font-bold text-white">{t("audio__record")}</h2>
-          <div className="text-secondary-200">{t("audio__record_helper")}</div>
+          <div className="text-white/80">{t("audio__record_helper")}</div>
           <div className="mt-4" id="start-recording">
-            <button
+            <Button
+              variant="ghost"
+              type="button"
               onClick={handleStartRecording}
-              className="inline-flex aspect-square w-32 items-center justify-center rounded-full bg-white/10 text-6xl text-white hover:bg-white/20"
+              className={cn(
+                "aspect-square h-auto w-32 rounded-full p-0",
+                onScrimButton
+              )}
+              aria-label={t("audio__record")}
             >
-              <MicIcon />
-            </button>
+              <MicIcon className="size-14" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       )}
       {status === "RECORDING" && (
         <div>
-          <h2 className="inline-flex animate-pulse items-center gap-2 font-bold text-red-500">
-            <div className="aspect-square w-5 rounded-full bg-red-500" />
+          <h2 className="inline-flex animate-pulse items-center gap-2 font-bold text-white">
+            <span
+              className="size-5 rounded-full bg-destructive"
+              aria-hidden="true"
+            />
             {t("audio__recording")}
           </h2>
-          <div className="text-secondary-200">
+          <div className="text-white/80">
             {t("audio__recording_helper")}
             <br />
             {t("audio__recording_helper_2")}
           </div>
           <div className="mt-4">
-            <button
+            <Button
+              variant="destructive-solid"
+              type="button"
               onClick={handleStopRecording}
               id="stop-recording"
-              className="inline-flex aspect-square w-32 animate-pulse items-center justify-center rounded-full bg-red-500/20 text-2xl text-red-500 hover:bg-red-500/30"
+              className="aspect-square h-auto w-32 animate-pulse rounded-full p-0 text-2xl"
             >
               {timer.time}
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {status === "RECORDED" && (
         <div>
           <h2 className="font-bold text-white">{t("audio__recorded")}</h2>
-          <div className="text-secondary-200">
+          <div className="text-white/80">
             {audioURL && (
               <div className="my-4">
                 <audio
@@ -190,35 +208,40 @@ export default function AudioCaptureDialog(props: AudioCaptureDialogProps) {
             )}
           </div>
           <div className="mt-4 inline-flex items-center gap-2">
-            <button
+            <Button
+              variant="primary"
+              type="button"
               onClick={handleSubmit}
-              className="rounded-md bg-primary-500 px-4 py-2 text-white transition-all hover:bg-primary-600"
               id="save-recording"
             >
-              <CheckIcon className="mr-2 text-lg" />
+              <CheckIcon aria-hidden="true" />
               {t("done")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
+              type="button"
               onClick={handleRestartRecording}
-              className="rounded-md bg-white/10 px-4 py-2 text-white transition-all hover:bg-white/20"
+              className={onScrimButton}
             >
-              <HistoryIcon className="mr-2 text-lg" />
+              <HistoryIcon aria-hidden="true" />
               {t("audio__start_again")}
-            </button>
+            </Button>
           </div>
         </div>
       )}
-      <button
+      <Button
+        variant="ghost"
+        type="button"
         onClick={() => {
           handleStopRecording();
           onHide();
           resetRecording();
         }}
-        className="rounded-md bg-white/10 px-4 py-2 text-white transition-all hover:bg-white/20"
+        className={onScrimButton}
       >
-        <XIcon className="mr-2 text-lg" />
+        <XIcon aria-hidden="true" />
         {t("cancel")}
-      </button>
+      </Button>
     </div>
   );
 }

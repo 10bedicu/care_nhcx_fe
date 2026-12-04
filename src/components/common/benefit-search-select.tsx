@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 
 import Autocomplete from "../ui/autocomplete";
+import { Badge } from "../ui/badge";
 import { Coding } from "@/types/base";
 import { InsurancePlanBenefit } from "@/types/insurance_plan";
 import { apis } from "@/apis";
@@ -15,6 +16,10 @@ type BenefitSearchSelectProps = {
   onSelect: (benefit: InsurancePlanBenefit) => void;
   disabled?: boolean;
 };
+
+type BenefitSelectOption = ComponentProps<
+  typeof Autocomplete
+>["options"][number];
 
 function formatBenefitLabel(
   typeCode: string,
@@ -43,26 +48,28 @@ function BenefitOption({
 }) {
   const hasCategory = Boolean(categoryCode || categoryDisplay);
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
-      <div className="flex min-w-0 items-baseline gap-2">
-        <span className="shrink-0 font-mono text-xs font-medium text-primary">
+    <span className="flex min-w-0 flex-col items-start gap-1 py-0.5">
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="shrink-0 font-mono text-xs text-muted-foreground">
           {typeCode}
         </span>
-        <span className="min-w-0 break-words text-sm font-medium text-foreground">
-          {typeDisplay}
-        </span>
-      </div>
+        <span className="min-w-0 text-sm wrap-anywhere">{typeDisplay}</span>
+      </span>
       {hasCategory && (
-        <div className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
+        <Badge
+          variant="secondary"
+          size="sm"
+          className="max-w-full shrink items-baseline justify-start text-left whitespace-normal"
+        >
           {categoryCode && (
             <span className="shrink-0 font-mono">{categoryCode}</span>
           )}
           {categoryDisplay && (
-            <span className="min-w-0 break-words">{categoryDisplay}</span>
+            <span className="min-w-0 wrap-anywhere">{categoryDisplay}</span>
           )}
-        </div>
+        </Badge>
       )}
-    </div>
+    </span>
   );
 }
 
@@ -110,7 +117,7 @@ export default function BenefitSearchSelect({
 
   const isImplantCode = (code: string) => code.toUpperCase().startsWith("IMP");
 
-  const options = results.map((b) => {
+  const options: BenefitSelectOption[] = results.map((b) => {
     const implant = isImplantCode(b.type_code);
     return {
       label: formatBenefitLabel(

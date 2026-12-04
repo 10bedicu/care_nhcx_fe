@@ -1,14 +1,13 @@
 import { ReactNode, useMemo, useState } from "react";
 
 import Autocomplete from "@/components/ui/autocomplete";
-import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   STRUCTURED_RESOURCE_TYPES,
   getStructuredResourceTypeDef,
   StructuredResourceTypeDef,
 } from "./structured-resources";
 import { UseFormReturn } from "react-hook-form";
-import { cn } from "@/lib/utils";
 import { createClaimFormSchema } from "./schema";
 import { useGlobalStore } from "@/hooks/use-global-store";
 import { z } from "zod";
@@ -127,7 +126,7 @@ function StructuredResourcePicker({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <Autocomplete
         options={STRUCTURED_RESOURCE_TYPES.map((def) => ({
           label: def.label,
@@ -186,29 +185,32 @@ export function SupportingInfoValueControls({
   };
 
   return (
-    <div className="space-y-2">
-      <div className="inline-flex rounded-md border p-0.5 gap-0.5">
-        {(Object.keys(MODE_LABELS) as SupportingInfoValueMode[]).map(
-          (value) => (
-            <Button
-              key={value}
-              type="button"
-              variant={mode === value ? "default" : "ghost"}
-              size="sm"
-              className={cn("h-7 px-3 text-xs")}
-              onClick={() => switchMode(value)}
-            >
-              {MODE_LABELS[value]}
-            </Button>
-          ),
+    <div className="flex flex-col gap-2">
+      {/* Switching mode clears the entered value, so moving focus with the
+          arrow keys must not activate a tab. */}
+      <Tabs
+        value={mode}
+        activationMode="manual"
+        onValueChange={(value) => switchMode(value as SupportingInfoValueMode)}
+      >
+        <TabsList>
+          {(Object.keys(MODE_LABELS) as SupportingInfoValueMode[]).map(
+            (value) => (
+              <TabsTrigger key={value} value={value}>
+                {MODE_LABELS[value]}
+              </TabsTrigger>
+            ),
+          )}
+        </TabsList>
+      </Tabs>
+
+      <div>
+        {mode === "comment" && renderComment()}
+        {mode === "attachment" && renderAttachment()}
+        {mode === "record" && (
+          <StructuredResourcePicker form={form} mainInfoIndex={mainInfoIndex} />
         )}
       </div>
-
-      {mode === "comment" && renderComment()}
-      {mode === "attachment" && renderAttachment()}
-      {mode === "record" && (
-        <StructuredResourcePicker form={form} mainInfoIndex={mainInfoIndex} />
-      )}
     </div>
   );
 }

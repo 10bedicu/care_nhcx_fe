@@ -30,30 +30,49 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useNavigate, useQueryParams } from "raviger";
+import {
+  HrefLink,
+  encounterClaimsPath,
+  useNavigate,
+  useQueryParams,
+} from "@/lib/router";
 
-import { AlertCircleIcon, ChevronDownIcon, WalletIcon } from "lucide-react";
+import {
+  AlertCircleIcon,
+  ArrowLeftIcon,
+  ChevronDownIcon,
+  WalletIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  ButtonGroup,
+  ButtonGroupSeparator,
+} from "@/components/ui/button-group";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChargeItem, ChargeItemStatus } from "@/types/charge_item";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ClaimAccidentSection } from "./claim-accident-section";
 import { ClaimInsuranceSection } from "./claim-insurance-section";
 import { ClaimFileTemplatesPanel } from "./claim-file-templates-panel";
-import { ClaimItemSection } from "./claim-item-section";import { ClaimOtherSection } from "./claim-other-section";
+import { ClaimItemSection } from "./claim-item-section";
+import { ClaimOtherSection } from "./claim-other-section";
 import { ClaimRelatedSection } from "./claim-related-section";
 import { Encounter, EncounterClass } from "@/types/encounter";
 import { FileUploadModel } from "@/types/file_upload";
 import { Form } from "@/components/ui/form";
 import { GlobalStoreProvider, useGlobalStore } from "@/hooks/use-global-store";
+import { RootFormStateSubscription } from "@/components/common/root-form-state-subscription";
 import { InsurancePlanDetailsPanel } from "../insurance-plan-details-panel";
 import PayerQueryBanner from "@/components/common/payer-query-banner";
 import { FormPrefillSkeleton } from "@/components/common/form-prefill-skeleton";
 import { PmjayBiometricVerificationGate } from "@/components/common/pmjay-biometric-verification-gate";
-import { Separator } from "../ui/separator";
+import { NhcxScope } from "@/components/nhcx-scope";
 import { apis } from "@/apis";
 import { cn, readInlineAttachment } from "@/lib/utils";
 import {
@@ -1401,269 +1420,266 @@ const CreateClaimPage: FC<CreateClaimPageProps> = ({
   const isSubmitting = createClaimIsPending || submitClaimIsPending;
 
   return (
-    <GlobalStoreProvider
-      initialStore={{
-        encounterId,
-        patientId,
-        facilityId,
-      }}
-    >
-      <div className="space-y-6">
-        <ClaimEncounterStoreSync encounter={encounter} />
-        <ClaimWalletStoreSync totalExceedsWallet={totalExceedsWallet} />
-        <LamaDamaFlowController
-          form={form}
-          encounter={encounter}
-          prefilledClaim={prefilledClaim}
-          lockedUse={lockedUse}
-          isFormReady={!isFormPrefillLoading}
-          onLm100ModeApplied={() => setPrefillNonce((n) => n + 1)}
-        />
-        <PmjayBiometricVerificationGate
-          encounterId={encounterId}
-          patientId={patientId}
-          insurance={insuranceSelection || []}
-          process={lockedUse === "claim" ? "Discharge" : "Preauth"}
-          consentQuestionnairePresent={consentQuestionnairePresent}
-          prefillReady={!isFormPrefillLoading}
-        />
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-medium">
-              {lockedUse === "preauthorization"
-                ? "Submit Pre-Authorization"
-                : lockedUse === "claim"
-                  ? "Submit Claim"
-                  : "Create Claim"}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {lockedUse === "preauthorization"
-                ? "Request pre-authorisation from the payer for the planned procedures."
-                : lockedUse === "claim"
-                  ? "Submit the final claim to the payer."
-                  : "Create a new claim for the patient."}
-            </p>
-            {coverageEligibilityId && (
-              <p className="text-xs text-muted-foreground mt-1">
-                Linked to coverage eligibility{" "}
-                <span className="font-mono">#{coverageEligibilityId}</span>
-              </p>
-            )}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              navigate(
-                `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
-              );
-            }}
-          >
-            Back to Encounter
-          </Button>
-        </div>
-        <Separator />
-
-        {showPayerQuery && (
-          <PayerQueryBanner
-            message={relatedClaimResponse?.disposition ?? undefined}
-            createdAt={relatedClaimResponse?.created_date}
-            context={payerQueryContext}
+    <NhcxScope>
+      <GlobalStoreProvider
+        initialStore={{
+          encounterId,
+          patientId,
+          facilityId,
+        }}
+      >
+        <div className="flex flex-col gap-6 py-4">
+          <ClaimEncounterStoreSync encounter={encounter} />
+          <ClaimWalletStoreSync totalExceedsWallet={totalExceedsWallet} />
+          <LamaDamaFlowController
+            form={form}
+            encounter={encounter}
+            prefilledClaim={prefilledClaim}
+            lockedUse={lockedUse}
+            isFormReady={!isFormPrefillLoading}
+            onLm100ModeApplied={() => setPrefillNonce((n) => n + 1)}
           />
-        )}
+          <PmjayBiometricVerificationGate
+            encounterId={encounterId}
+            patientId={patientId}
+            insurance={insuranceSelection || []}
+            process={lockedUse === "claim" ? "Discharge" : "Preauth"}
+            consentQuestionnairePresent={consentQuestionnairePresent}
+            prefillReady={!isFormPrefillLoading}
+          />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-2xl leading-tight font-bold">
+                {lockedUse === "preauthorization"
+                  ? "Submit Pre-Authorization"
+                  : lockedUse === "claim"
+                    ? "Submit Claim"
+                    : "Create Claim"}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {lockedUse === "preauthorization"
+                  ? "Request pre-authorisation from the payer for the planned procedures."
+                  : lockedUse === "claim"
+                    ? "Submit the final claim to the payer."
+                    : "Create a new claim for the patient."}
+              </p>
+              {coverageEligibilityId && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Linked to coverage eligibility{" "}
+                  <span className="font-mono wrap-anywhere">
+                    #{coverageEligibilityId}
+                  </span>
+                </p>
+              )}
+            </div>
+            <Button variant="outline" asChild>
+              <HrefLink
+                href={encounterClaimsPath(facilityId, patientId, encounterId)}
+              >
+                <ArrowLeftIcon />
+                Back to Encounter
+              </HrefLink>
+            </Button>
+          </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            {isFormPrefillLoading ? (
-              <FormPrefillSkeleton />
-            ) : (
-              <Form {...form}>
-                <form
-                  onSubmit={form.handleSubmit(onSubmit, (errors) => {
-                    console.log("Claim form validation errors:", errors);
-                  })}
-                  className="space-y-8"
-                >
-                  {relatedClaimId && (
-                    <>
+          {showPayerQuery && (
+            <PayerQueryBanner
+              message={relatedClaimResponse?.disposition ?? undefined}
+              createdAt={relatedClaimResponse?.created_date}
+              context={payerQueryContext}
+            />
+          )}
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="min-w-0 lg:col-span-2">
+              {isFormPrefillLoading ? (
+                <FormPrefillSkeleton />
+              ) : (
+                <Form {...form}>
+                  <form
+                    onSubmit={form.handleSubmit(onSubmit, (errors) => {
+                      console.log("Claim form validation errors:", errors);
+                    })}
+                    className="flex flex-col gap-8"
+                  >
+                    <RootFormStateSubscription form={form} />
+                    {relatedClaimId && (
                       <ClaimRelatedSection
                         form={form}
                         lockedClaimId={relatedClaimId}
                       />
-                      <Separator />
-                    </>
-                  )}
-                  <ClaimInsuranceSection form={form} readOnly={isGuidedFlow} />
-                  <Separator />
-                  <PlanLevelSupportingInfoSection
-                    form={form}
-                    coverageEligibilityRequest={coverageEligibilityRequest}
-                    claimUse={formUse}
-                    isResubmit={isResubmit}
-                  />
-                  <Separator />
-                  <PlanLevelQuestionnairesSection
-                    form={form}
-                    coverageEligibilityRequest={coverageEligibilityRequest}
-                    claimUse={formUse}
-                    isResubmit={isResubmit}
-                  />
-                  <Separator />
-                  <ClaimItemSection
-                    key={`items-${prefillNonce}`}
-                    form={form}
-                    coverageEligibilityRequest={coverageEligibilityRequest}
-                    previousClaim={prefilledClaim}
-                    queryResponse={
-                      showPayerQuery ? relatedClaimResponse : undefined
-                    }
-                    lockApprovedItems={lockApprovedItems}
-                    isResubmit={isResubmit}
-                    walletBalance={validationBalance}
-                  />
-                  <Separator />
-                  <ClaimAccidentSection form={form} />
-                  <Separator />
-                  <ClaimOtherSection form={form} lockedUse={lockedUse} />
-                  <Separator />
+                    )}
+                    <ClaimInsuranceSection
+                      form={form}
+                      readOnly={isGuidedFlow}
+                    />
+                    <PlanLevelSupportingInfoSection
+                      form={form}
+                      coverageEligibilityRequest={coverageEligibilityRequest}
+                      claimUse={formUse}
+                      isResubmit={isResubmit}
+                    />
+                    <PlanLevelQuestionnairesSection
+                      form={form}
+                      coverageEligibilityRequest={coverageEligibilityRequest}
+                      claimUse={formUse}
+                      isResubmit={isResubmit}
+                    />
+                    <ClaimItemSection
+                      key={`items-${prefillNonce}`}
+                      form={form}
+                      coverageEligibilityRequest={coverageEligibilityRequest}
+                      previousClaim={prefilledClaim}
+                      queryResponse={
+                        showPayerQuery ? relatedClaimResponse : undefined
+                      }
+                      lockApprovedItems={lockApprovedItems}
+                      isResubmit={isResubmit}
+                      walletBalance={validationBalance}
+                    />
+                    <ClaimAccidentSection form={form} />
+                    <ClaimOtherSection form={form} lockedUse={lockedUse} />
 
-                  <WalletBalanceSummary
-                    totalAmount={totalClaimAmount}
-                    walletBalance={validationBalance}
-                  />
+                    <div className="flex flex-col gap-4">
+                      <WalletBalanceSummary
+                        totalAmount={totalClaimAmount}
+                        walletBalance={validationBalance}
+                      />
 
-                  {form.watch("_total_amount_cap_error") && (
-                    <Alert variant="destructive">
-                      <AlertCircleIcon className="h-4 w-4" />
-                      <AlertDescription>
-                        {form.watch("_total_amount_cap_error")}
-                      </AlertDescription>
-                    </Alert>
-                  )}
+                      {form.watch("_total_amount_cap_error") && (
+                        <Alert variant="destructive">
+                          <AlertCircleIcon aria-hidden="true" />
+                          <AlertDescription>
+                            {form.watch("_total_amount_cap_error")}
+                          </AlertDescription>
+                        </Alert>
+                      )}
 
-                  {isUnchangedPrefill && (
-                    <Alert
-                      variant="destructive"
-                      className="flex items-center gap-2"
-                    >
-                      <AlertCircleIcon className="h-4 w-4" />
-                      <AlertDescription>
-                        No changes noted. Please update the form before
-                        submitting.
-                      </AlertDescription>
-                    </Alert>
-                  )}
+                      {isUnchangedPrefill && (
+                        <Alert variant="destructive">
+                          <AlertCircleIcon aria-hidden="true" />
+                          <AlertDescription>
+                            No changes noted. Please update the form before
+                            submitting.
+                          </AlertDescription>
+                        </Alert>
+                      )}
 
-                  {(() => {
-                    const submitDisabled =
-                      isUnchangedPrefill ||
-                      isFormPrefillLoading ||
-                      !!form.watch("_total_amount_cap_error");
-                    const useNoun =
-                      lockedUse === "preauthorization"
-                        ? "Pre-Authorization"
-                        : "Claim";
-                    const submitLabel =
-                      submitMode === "resubmit"
-                        ? `Create & Resubmit ${useNoun}`
-                        : `Create & Submit ${useNoun}`;
+                      <div className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+                        {(() => {
+                          const submitDisabled =
+                            isUnchangedPrefill ||
+                            isFormPrefillLoading ||
+                            !!form.watch("_total_amount_cap_error");
+                          const useNoun =
+                            lockedUse === "preauthorization"
+                              ? "Pre-Authorization"
+                              : "Claim";
+                          const submitLabel =
+                            submitMode === "resubmit"
+                              ? `Create & Resubmit ${useNoun}`
+                              : `Create & Submit ${useNoun}`;
 
-                    if (!canManuallyResubmit) {
-                      return (
-                        <Button
-                          className="w-full"
-                          size="lg"
-                          type="submit"
-                          loading={isSubmitting}
-                          disabled={submitDisabled}
-                        >
-                          {`Create & Submit ${useNoun}`}
-                        </Button>
-                      );
-                    }
-
-                    return (
-                      <div className="flex w-full">
-                        <Button
-                          className="flex-1 rounded-r-none"
-                          size="lg"
-                          type="submit"
-                          loading={isSubmitting}
-                          disabled={submitDisabled}
-                        >
-                          {submitLabel}
-                        </Button>
-                        <Popover
-                          open={submitMenuOpen}
-                          onOpenChange={setSubmitMenuOpen}
-                        >
-                          <PopoverTrigger asChild>
-                            <Button
-                              type="button"
-                              size="lg"
-                              className="rounded-l-none border-l border-l-primary-foreground/20 px-3"
-                              disabled={isSubmitting}
-                              aria-label="Submit options"
-                            >
-                              <ChevronDownIcon className="h-4 w-4" />
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent align="end" className="w-56 p-1">
-                            <div className="flex flex-col">
-                              <button
-                                type="button"
-                                className={cn(
-                                  "flex flex-col items-start gap-0.5 rounded-md px-3 py-2 text-sm hover:bg-gray-100 cursor-pointer text-left",
-                                  submitMode === "submit" && "bg-gray-100",
-                                )}
-                                onClick={() => {
-                                  setSubmitMode("submit");
-                                  setSubmitMenuOpen(false);
-                                }}
+                          if (!canManuallyResubmit) {
+                            return (
+                              <Button
+                                className="w-full sm:w-auto"
+                                type="submit"
+                                loading={isSubmitting}
+                                disabled={submitDisabled}
                               >
-                                <span className="font-medium">Submit</span>
-                                <span className="text-xs text-muted-foreground">
-                                  Follow the normal workflow.
-                                </span>
-                              </button>
-                              <button
-                                type="button"
-                                className={cn(
-                                  "flex flex-col items-start gap-0.5 rounded-md px-3 py-2 text-sm hover:bg-gray-100 cursor-pointer text-left",
-                                  submitMode === "resubmit" && "bg-gray-100",
-                                )}
-                                onClick={() => {
-                                  setSubmitMode("resubmit");
-                                  setSubmitMenuOpen(false);
-                                }}
+                                {`Create & Submit ${useNoun}`}
+                              </Button>
+                            );
+                          }
+
+                          return (
+                            <ButtonGroup className="w-full sm:w-auto">
+                              <Button
+                                className="flex-1"
+                                type="submit"
+                                loading={isSubmitting}
+                                disabled={submitDisabled}
                               >
-                                <span className="font-medium">Resubmit</span>
-                                <span className="text-xs text-muted-foreground">
-                                  Force the resubmit workflow code.
-                                </span>
-                              </button>
-                            </div>
-                          </PopoverContent>
-                        </Popover>
+                                {submitLabel}
+                              </Button>
+                              <ButtonGroupSeparator />
+                              <DropdownMenu
+                                open={submitMenuOpen}
+                                onOpenChange={(open) => setSubmitMenuOpen(open)}
+                              >
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    size="icon"
+                                    disabled={isSubmitting}
+                                    aria-label="Submit options"
+                                  >
+                                    <ChevronDownIcon />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                  align="end"
+                                  className="w-64"
+                                >
+                                  <DropdownMenuRadioGroup value={submitMode}>
+                                    <DropdownMenuRadioItem
+                                      value="submit"
+                                      onClick={() => {
+                                        setSubmitMode("submit");
+                                        setSubmitMenuOpen(false);
+                                      }}
+                                    >
+                                      <div className="flex flex-col gap-0.5">
+                                        <span className="font-medium">
+                                          Submit
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">
+                                          Follow the normal workflow.
+                                        </span>
+                                      </div>
+                                    </DropdownMenuRadioItem>
+                                    <DropdownMenuRadioItem
+                                      value="resubmit"
+                                      onClick={() => {
+                                        setSubmitMode("resubmit");
+                                        setSubmitMenuOpen(false);
+                                      }}
+                                    >
+                                      <div className="flex flex-col gap-0.5">
+                                        <span className="font-medium">
+                                          Resubmit
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">
+                                          Force the resubmit workflow code.
+                                        </span>
+                                      </div>
+                                    </DropdownMenuRadioItem>
+                                  </DropdownMenuRadioGroup>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </ButtonGroup>
+                          );
+                        })()}
                       </div>
-                    );
-                  })()}
-                </form>
-              </Form>
-            )}
-          </div>
+                    </div>
+                  </form>
+                </Form>
+              )}
+            </div>
 
-          <div className="lg:col-span-1 space-y-6 lg:sticky lg:top-6 lg:self-start">
-            <ClaimFileTemplatesPanel />
-            <InsurancePlanDetailsPanel
-              selectedInsurances={form.watch("insurance") || []}
-              collapsible
-              defaultCollapsed
-            />
+            <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-4 lg:col-span-1 lg:self-start">
+              <ClaimFileTemplatesPanel />
+              <InsurancePlanDetailsPanel
+                selectedInsurances={form.watch("insurance") || []}
+                collapsible
+                defaultCollapsed
+              />
+            </div>
           </div>
         </div>
-      </div>
-    </GlobalStoreProvider>
+      </GlobalStoreProvider>
+    </NhcxScope>
   );
 };
 
@@ -1678,37 +1694,50 @@ function WalletBalanceSummary({
   const remaining = walletBalance - totalAmount;
   const exceeded = remaining < 0;
   return (
-    <div className="rounded-lg border bg-card p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <WalletIcon className="h-4 w-4 text-primary" />
-        <h4 className="text-sm font-semibold">Wallet balance summary</h4>
-      </div>
-      <div className="grid grid-cols-3 gap-3 text-sm">
-        <div className="space-y-0.5">
-          <p className="text-xs text-muted-foreground">Total claim amount</p>
-          <p className="font-semibold">₹{totalAmount.toFixed(2)}</p>
-        </div>
-        <div className="space-y-0.5">
-          <p className="text-xs text-muted-foreground">
-            Available wallet balance
-          </p>
-          <p className="font-semibold">₹{walletBalance.toFixed(2)}</p>
-        </div>
-        <div className="space-y-0.5">
-          <p className="text-xs text-muted-foreground">
-            {exceeded ? "Over by" : "Remaining"}
-          </p>
-          <p
-            className={cn(
-              "font-semibold",
-              exceeded ? "text-red-600" : "text-emerald-600",
-            )}
-          >
-            ₹{Math.abs(remaining).toFixed(2)}
-          </p>
-        </div>
-      </div>
-    </div>
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <WalletIcon
+            className="size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+          Wallet balance summary
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <dl className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-4">
+            <dt className="text-sm text-muted-foreground">
+              Total claim amount
+            </dt>
+            <dd className="text-sm font-medium tabular-nums">
+              ₹{totalAmount.toFixed(2)}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <dt className="text-sm text-muted-foreground">
+              Available wallet balance
+            </dt>
+            <dd className="text-sm font-medium tabular-nums">
+              ₹{walletBalance.toFixed(2)}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 border-t pt-2">
+            <dt className="text-sm text-muted-foreground">
+              {exceeded ? "Over by" : "Remaining"}
+            </dt>
+            <dd
+              className={cn(
+                "text-sm font-semibold tabular-nums",
+                exceeded ? "text-destructive" : "text-primary",
+              )}
+            >
+              ₹{Math.abs(remaining).toFixed(2)}
+            </dd>
+          </div>
+        </dl>
+      </CardContent>
+    </Card>
   );
 }
 

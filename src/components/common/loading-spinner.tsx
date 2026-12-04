@@ -1,5 +1,4 @@
-import { Loader2 } from "lucide-react";
-
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 type LoadingSpinnerProps = {
@@ -9,9 +8,9 @@ type LoadingSpinnerProps = {
 };
 
 const sizeClasses = {
-  sm: "h-4 w-4",
-  md: "h-6 w-6",
-  lg: "h-10 w-10",
+  sm: "size-4",
+  md: "size-6",
+  lg: "size-10",
 } as const;
 
 export function LoadingSpinner({
@@ -21,13 +20,16 @@ export function LoadingSpinner({
 }: LoadingSpinnerProps) {
   return (
     <div
+      role={label ? "status" : undefined}
       className={cn(
         "flex flex-col items-center justify-center gap-2 text-center",
         className,
       )}
     >
-      <Loader2
-        className={cn("animate-spin text-muted-foreground", sizeClasses[size])}
+      {/* With a label the wrapper announces the state, so the icon is decorative. */}
+      <Spinner
+        aria-hidden={label ? true : undefined}
+        className={cn("text-primary", sizeClasses[size])}
       />
       {label ? (
         <p className="text-sm text-muted-foreground">{label}</p>
@@ -45,12 +47,13 @@ export function InlineLoading({
 }) {
   return (
     <span
+      role="status"
       className={cn(
         "inline-flex items-center gap-1.5 text-xs text-muted-foreground",
         className,
       )}
     >
-      <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+      <Spinner aria-hidden="true" className="size-3.5 shrink-0" />
       {label}
     </span>
   );

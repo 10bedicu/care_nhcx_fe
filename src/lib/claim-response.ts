@@ -1,5 +1,6 @@
 import { ClaimResponseItem } from "@medplum/fhirtypes";
 
+import type { BadgeVariant } from "@/components/ui/badge";
 import { ClaimResponse } from "@/types/claim";
 
 export type ParsedItemAdjudication = {
@@ -104,13 +105,11 @@ export function formatItemQueryReasons(
   return trimmed ? [trimmed] : [];
 }
 
-export function itemStatusBadgeClass(itemStatus: string | null): string {
+/** The `Badge` variant for a payer's per-item status code. */
+export function itemStatusBadgeVariant(itemStatus: string | null): BadgeVariant {
   const code = itemStatus?.toLowerCase();
-  if (code === "approved")
-    return "bg-green-100 text-green-700 border border-green-200";
-  if (code === "queried")
-    return "bg-amber-100 text-amber-700 border border-amber-200";
-  if (code === "rejected")
-    return "bg-red-100 text-red-700 border border-red-200";
-  return "bg-gray-100 text-gray-600 border border-gray-200";
+  if (code === "approved") return "green";
+  if (code === "queried") return "amber";
+  if (code === "rejected") return "destructive";
+  return "secondary";
 }

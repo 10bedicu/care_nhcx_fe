@@ -1,11 +1,12 @@
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Communication, CommunicationRequest } from "@/types/communication";
 
 import AcknowledgePaymentModal from "./acknowledge-payment-modal";
-import { Badge } from "@/components/ui/badge";
 import { ClaimResponse } from "@/types/claim";
 import CommunicationReplyModal from "./communication-reply-modal";
-import { FC } from "react";
+import { FC, ReactNode } from "react";
 import {
   AlertTriangleIcon,
   BanIcon,
@@ -14,52 +15,91 @@ import {
   FileTextIcon,
   HashIcon,
   IndianRupeeIcon,
+  type LucideIcon,
   RotateCcwIcon,
   XCircleIcon,
 } from "lucide-react";
 import { PaymentNotice } from "@/types/payment";
-import { Separator } from "@/components/ui/separator";
 import { Task } from "@/types/task";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface TaskCardProps {
   task: Task;
 }
 
+// Raw FHIR status codes (Task / Communication / PaymentNotice) → badge colour.
+const STATUS_BADGE_VARIANT: Record<string, BadgeVariant> = {
+  completed: "green",
+  accepted: "green",
+  active: "green",
+  requested: "amber",
+  received: "amber",
+  ready: "amber",
+  "on-hold": "amber",
+  preparation: "amber",
+  "in-progress": "blue",
+  rejected: "destructive",
+  failed: "destructive",
+  "not-done": "destructive",
+  stopped: "destructive",
+  "entered-in-error": "destructive",
+};
+
+const getStatusBadgeVariant = (status?: string | null): BadgeVariant =>
+  STATUS_BADGE_VARIANT[status?.toLowerCase() ?? ""] ?? "secondary";
+
+const TaskHeader: FC<{ title: ReactNode; children?: ReactNode }> = ({
+  title,
+  children,
+}) => (
+  <div className="flex items-start justify-between gap-2">
+    <h4 className="min-w-0 text-sm leading-tight font-semibold wrap-anywhere">
+      {title}
+    </h4>
+    <div className="flex shrink-0 gap-2">{children}</div>
+  </div>
+);
+
+const TaskMeta: FC<{ label: ReactNode; date?: string }> = ({ label, date }) => (
+  <div className="flex items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
+    <span className="font-medium">{label}</span>
+    <span>{formatDate(date)}</span>
+  </div>
+);
+
 const CommunicationRequestCard: FC<{ task: Task }> = ({ task }) => {
   const communicationRequest = task.focus as CommunicationRequest;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="font-semibold text-sm leading-tight text-gray-900">
-          {communicationRequest.payload?.[0]?.contentString ||
-            communicationRequest.category?.[0]?.text ||
-            "Communication Request"}
-        </h4>
-        <div className="flex gap-2 flex-shrink-0">
-          <Badge variant="outline" className="text-xs font-medium">
-            {communicationRequest.priority || "medium"}
-          </Badge>
-          <Badge variant="outline" className="text-xs font-medium">
-            {task.status}
-          </Badge>
-        </div>
-      </div>
+    <div className="flex flex-col gap-3">
+      <TaskHeader
+        title={
+          communicationRequest.payload?.[0]?.contentString ||
+          communicationRequest.category?.[0]?.text ||
+          "Communication Request"
+        }
+      >
+        <Badge variant="outline">
+          {communicationRequest.priority || "medium"}
+        </Badge>
+        <Badge variant={getStatusBadgeVariant(task.status)}>
+          {task.status}
+        </Badge>
+      </TaskHeader>
 
       {communicationRequest.payload &&
         communicationRequest.payload.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-gray-600 uppercase tracking-wide">
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-medium text-muted-foreground">
               Messages ({communicationRequest.payload.length})
             </p>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               {communicationRequest.payload.map((payload, index) => (
                 <div
                   key={index}
-                  className="bg-gray-50 rounded-lg p-3 border-l-4 border border-gray-200"
+                  className="rounded-md border border-l-4 bg-muted/50 p-3"
                 >
-                  <p className="text-sm text-gray-800 leading-relaxed">
+                  <p className="text-sm leading-relaxed">
                     {payload.contentString || "No content available"}
                   </p>
                 </div>
@@ -68,12 +108,12 @@ const CommunicationRequestCard: FC<{ task: Task }> = ({ task }) => {
           </div>
         )}
 
-      <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-        <span className="font-medium">Communication Request</span>
-        <span>{formatDate(communicationRequest.created_date)}</span>
-      </div>
+      <TaskMeta
+        label="Communication Request"
+        date={communicationRequest.created_date}
+      />
 
-      <div className="mt-2 grid gap-2">
+      <div className="flex justify-end">
         <CommunicationReplyModal communicationRequest={communicationRequest} />
       </div>
     </div>
@@ -84,35 +124,29 @@ const CommunicationCard: FC<{ task: Task }> = ({ task }) => {
   const communication = task.focus as Communication;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="font-semibold text-sm leading-tight text-gray-900">
-          {communication.payload?.[0]?.content_string ||
-            communication.category?.[0]?.display ||
-            "Communication"}
-        </h4>
-        <div className="flex gap-2 flex-shrink-0">
-          <Badge variant="outline" className="text-xs font-medium">
-            {communication.priority || "medium"}
-          </Badge>
-          <Badge variant="outline" className="text-xs font-medium">
-            {communication.status}
-          </Badge>
-        </div>
-      </div>
+    <div className="flex flex-col gap-3">
+      <TaskHeader
+        title={
+          communication.payload?.[0]?.content_string ||
+          communication.category?.[0]?.display ||
+          "Communication"
+        }
+      >
+        <Badge variant="outline">{communication.priority || "medium"}</Badge>
+        <Badge variant={getStatusBadgeVariant(communication.status)}>
+          {communication.status}
+        </Badge>
+      </TaskHeader>
 
       {communication.payload && communication.payload.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-xs font-medium text-gray-600 uppercase tracking-wide">
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-medium text-muted-foreground">
             Messages ({communication.payload.length})
           </p>
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             {communication.payload.map((payload, index) => (
-              <div
-                key={index}
-                className="bg-gray-50 rounded-lg p-3 border border-gray-200"
-              >
-                <p className="text-sm text-gray-800 leading-relaxed">
+              <div key={index} className="rounded-md border bg-muted/50 p-3">
+                <p className="text-sm leading-relaxed">
                   {payload.content_string || "No content available"}
                 </p>
               </div>
@@ -121,39 +155,26 @@ const CommunicationCard: FC<{ task: Task }> = ({ task }) => {
         </div>
       )}
 
-      <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-        <span className="font-medium">Communication</span>
-        <span>{formatDate(communication.created_date)}</span>
-      </div>
+      <TaskMeta label="Communication" date={communication.created_date} />
     </div>
   );
 };
 
 const DefaultTaskCard: FC<{ task: Task }> = ({ task }) => {
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="font-semibold text-sm leading-tight text-gray-900">
-          {task.description || "Task"}
-        </h4>
-        <div className="flex gap-2 flex-shrink-0">
-          <Badge variant="outline" className="text-xs font-medium">
-            {task.priority || "medium"}
-          </Badge>
-          <Badge variant="outline" className="text-xs font-medium">
-            {task.status}
-          </Badge>
-        </div>
-      </div>
+    <div className="flex flex-col gap-3">
+      <TaskHeader title={task.description || "Task"}>
+        <Badge variant="outline">{task.priority || "medium"}</Badge>
+        <Badge variant={getStatusBadgeVariant(task.status)}>
+          {task.status}
+        </Badge>
+      </TaskHeader>
 
-      <p className="text-sm text-gray-600 leading-relaxed">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         {task.description || "Task requires attention"}
       </p>
 
-      <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-        <span className="font-medium">Task</span>
-        <span>{formatDate(task.created_date)}</span>
-      </div>
+      <TaskMeta label="Task" date={task.created_date} />
     </div>
   );
 };
@@ -173,28 +194,21 @@ const PaymentNoticeRequestCard: FC<{ task: Task }> = ({ task }) => {
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="font-semibold text-sm leading-tight text-gray-900">
-          Payment Notice Request
-        </h4>
-        <div className="flex gap-2 flex-shrink-0">
-          <Badge variant="outline" className="text-xs font-medium">
-            {paymentNotice.status}
-          </Badge>
-          <Badge variant="outline" className="text-xs font-medium">
-            {task.status}
-          </Badge>
-        </div>
-      </div>
+    <div className="flex flex-col gap-3">
+      <TaskHeader title="Payment Notice Request">
+        <Badge variant={getStatusBadgeVariant(paymentNotice.status)}>
+          {paymentNotice.status}
+        </Badge>
+        <Badge variant={getStatusBadgeVariant(task.status)}>
+          {task.status}
+        </Badge>
+      </TaskHeader>
 
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
-            <p className="text-xs font-medium text-blue-700 uppercase tracking-wide mb-1">
-              Total Amount
-            </p>
-            <p className="text-lg font-bold text-blue-900">
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="min-w-0 rounded-md bg-muted p-2 text-center">
+            <p className="text-xs text-muted-foreground">Total Amount</p>
+            <p className="text-sm font-semibold wrap-anywhere">
               {paymentNotice.payment_amount
                 ? formatCurrency(
                     paymentNotice.payment_amount.value,
@@ -203,11 +217,9 @@ const PaymentNoticeRequestCard: FC<{ task: Task }> = ({ task }) => {
                 : "N/A"}
             </p>
           </div>
-          <div className="bg-green-50 rounded-lg p-3 border border-green-200">
-            <p className="text-xs font-medium text-green-700 uppercase tracking-wide mb-1">
-              Payment Date
-            </p>
-            <p className="text-sm font-semibold text-green-900">
+          <div className="min-w-0 rounded-md bg-muted p-2 text-center">
+            <p className="text-xs text-muted-foreground">Payment Date</p>
+            <p className="text-sm font-semibold">
               {paymentNotice.payment_date
                 ? formatDate(paymentNotice.payment_date)
                 : "N/A"}
@@ -216,32 +228,27 @@ const PaymentNoticeRequestCard: FC<{ task: Task }> = ({ task }) => {
         </div>
 
         {paymentNotice.payment_identifier && (
-          <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
-            <p className="text-xs font-medium text-gray-600 uppercase tracking-wide mb-1">
-              Payment Identifier
-            </p>
-            <p className="text-sm font-mono text-gray-800">
+          <div>
+            <p className="text-xs text-muted-foreground">Payment Identifier</p>
+            <p className="font-mono text-sm font-medium wrap-anywhere">
               {paymentNotice.payment_identifier}
             </p>
           </div>
         )}
 
         {paymentNotice.detail && paymentNotice.detail.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-gray-600 uppercase tracking-wide">
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-medium text-muted-foreground">
               Payment Details ({paymentNotice.detail.length})
             </p>
-            <div className="space-y-2">
+            <div className="divide-y divide-border rounded-md border">
               {paymentNotice.detail.map((detail, index) => (
-                <div
-                  key={index}
-                  className="bg-gray-50 rounded-lg p-3 border border-gray-200"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-medium text-gray-600">
+                <div key={index} className="flex flex-col gap-1 px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">
                       {detail.type?.coding?.[0]?.display || "Payment Detail"}
                     </span>
-                    <span className="text-sm font-semibold text-gray-900">
+                    <span className="text-sm font-semibold tabular-nums">
                       {detail.amount
                         ? formatCurrency(
                             detail.amount.value,
@@ -250,7 +257,7 @@ const PaymentNoticeRequestCard: FC<{ task: Task }> = ({ task }) => {
                         : "N/A"}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-gray-500">
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>Ref: {detail.identifier?.value || "N/A"}</span>
                     <span>{detail.date ? formatDate(detail.date) : "N/A"}</span>
                   </div>
@@ -261,12 +268,12 @@ const PaymentNoticeRequestCard: FC<{ task: Task }> = ({ task }) => {
         )}
       </div>
 
-      <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-        <span className="font-medium">Payment Reconciliation</span>
-        <span>{formatDate(paymentNotice.created_date)}</span>
-      </div>
+      <TaskMeta
+        label="Payment Reconciliation"
+        date={paymentNotice.created_date}
+      />
 
-      <div className="mt-2 grid gap-2">
+      <div className="flex justify-end">
         <AcknowledgePaymentModal task={task} paymentNotice={paymentNotice} />
       </div>
     </div>
@@ -288,70 +295,53 @@ const PaymentNoticeResponseCard: FC<{ task: Task }> = ({ task }) => {
     return statusOutput?.valueCodeableConcept?.coding?.[0]?.code || "Pending";
   };
 
-  const getStatusVariant = (status: string) => {
-    if (status.toLowerCase().includes("acknowledge")) return "default";
-    if (status.toLowerCase().includes("complete")) return "default";
-    if (status.toLowerCase().includes("pending")) return "secondary";
-    return "outline";
+  const getStatusVariant = (status: string): BadgeVariant => {
+    if (status.toLowerCase().includes("acknowledge")) return "green";
+    if (status.toLowerCase().includes("complete")) return "green";
+    if (status.toLowerCase().includes("pending")) return "amber";
+    return "secondary";
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="font-semibold text-sm leading-tight text-gray-900">
-          Payment Notice Response
-        </h4>
-        <div className="flex gap-2 flex-shrink-0">
-          <Badge variant="outline" className="text-xs font-medium">
-            {task.intent}
-          </Badge>
-          <Badge
-            variant={getStatusVariant(getStatusDisplay())}
-            className="text-xs font-medium"
-          >
-            {getStatusDisplay()}
-          </Badge>
-        </div>
-      </div>
+    <div className="flex flex-col gap-3">
+      <TaskHeader title="Payment Notice Response">
+        <Badge variant="outline">{task.intent}</Badge>
+        <Badge variant={getStatusVariant(getStatusDisplay())}>
+          {getStatusDisplay()}
+        </Badge>
+      </TaskHeader>
 
-      <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
-        <p className="text-xs font-medium text-blue-700 uppercase tracking-wide mb-1">
-          Response Status
-        </p>
-        <p className="text-sm text-blue-900">{getStatusDisplay()}</p>
+      <div className="rounded-md bg-muted px-3 py-2">
+        <p className="text-xs text-muted-foreground">Response Status</p>
+        <p className="text-sm font-medium">{getStatusDisplay()}</p>
       </div>
 
       {task.output && task.output.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-xs font-medium text-gray-600 uppercase tracking-wide">
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-medium text-muted-foreground">
             Response Details ({task.output.length})
           </p>
-          <div className="space-y-2">
+          <div className="divide-y divide-border rounded-md border">
             {task.output.map((output, index) => (
               <div
                 key={index}
-                className="bg-gray-50 rounded-lg p-3 border border-gray-200"
+                className="flex items-center justify-between gap-2 px-3 py-2"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-gray-600">
-                    {output.type?.coding?.[0]?.code || "Output"}
-                  </span>
-                  <span className="text-sm text-gray-800">
-                    {output.valueCodeableConcept?.coding?.[0]?.display ||
-                      output.valueCodeableConcept?.coding?.[0]?.code ||
-                      "N/A"}
-                  </span>
-                </div>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {output.type?.coding?.[0]?.code || "Output"}
+                </span>
+                <span className="text-sm">
+                  {output.valueCodeableConcept?.coding?.[0]?.display ||
+                    output.valueCodeableConcept?.coding?.[0]?.code ||
+                    "N/A"}
+                </span>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-        <span className="font-medium">Payment Acknowledgement</span>
-        <span>{formatDate(task.created_date)}</span>
-      </div>
+      <TaskMeta label="Payment Acknowledgement" date={task.created_date} />
     </div>
   );
 };
@@ -363,55 +353,43 @@ const VARIANT_CONFIG: Record<
   {
     requestTitle: string;
     responseTitle: string;
-    icon: FC<{ className?: string }>;
-    accentText: string;
-    accentBg: string;
-    accentBorder: string;
-    accentIconBg: string;
+    icon: LucideIcon;
   }
 > = {
   reprocess: {
     requestTitle: "Reprocess Request",
     responseTitle: "Reprocess Response",
     icon: RotateCcwIcon,
-    accentText: "text-amber-700",
-    accentBg: "bg-amber-50",
-    accentBorder: "border-amber-200",
-    accentIconBg: "bg-amber-100",
   },
   cancel: {
     requestTitle: "Cancellation Request",
     responseTitle: "Cancellation Response",
     icon: BanIcon,
-    accentText: "text-rose-700",
-    accentBg: "bg-rose-50",
-    accentBorder: "border-rose-200",
-    accentIconBg: "bg-rose-100",
   },
 };
 
 const DISPATCH_STATUS_META: Record<
   Task["dispatch_status"],
-  { label: string; className: string; icon: FC<{ className?: string }> }
+  { label: string; variant: BadgeVariant; icon: LucideIcon }
 > = {
   pending: {
     label: "Queued",
-    className: "bg-gray-100 text-gray-700 border-gray-200",
+    variant: "amber",
     icon: ClockIcon,
   },
   awaiting: {
     label: "Awaiting response",
-    className: "bg-amber-50 text-amber-700 border-amber-200",
+    variant: "amber",
     icon: ClockIcon,
   },
   complete: {
     label: "Delivered",
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    variant: "green",
     icon: CheckCircle2Icon,
   },
   error: {
     label: "Failed",
-    className: "bg-rose-50 text-rose-700 border-rose-200",
+    variant: "destructive",
     icon: AlertTriangleIcon,
   },
 };
@@ -435,12 +413,31 @@ const getAuthorName = (task: Task): string | null => {
   return name || user.username || null;
 };
 
+const ClaimTaskHeader: FC<{
+  icon: LucideIcon;
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+}> = ({ icon: Icon, title, subtitle, children }) => (
+  <div className="flex items-start justify-between gap-3">
+    <div className="flex min-w-0 items-start gap-3">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">
+        <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+      </div>
+      <div className="min-w-0">
+        <h4 className="text-sm leading-tight font-semibold">{title}</h4>
+        <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
+      </div>
+    </div>
+    {children}
+  </div>
+);
+
 const ClaimTaskRequestCard: FC<{ task: Task; variant: ClaimTaskVariant }> = ({
   task,
   variant,
 }) => {
   const config = VARIANT_CONFIG[variant];
-  const Icon = config.icon;
 
   const reason = getReasonText(task);
   const amount = getTaskInput(task, "amount")?.valueMoney;
@@ -451,58 +448,27 @@ const ClaimTaskRequestCard: FC<{ task: Task; variant: ClaimTaskVariant }> = ({
   const DispatchIcon = dispatchMeta.icon;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <div
-            className={cn(
-              "flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg",
-              config.accentIconBg,
-            )}
-          >
-            <Icon className={cn("h-4 w-4", config.accentText)} />
-          </div>
-          <div className="min-w-0">
-            <h4 className="font-semibold text-sm leading-tight text-gray-900">
-              {config.requestTitle}
-            </h4>
-            <p className="text-xs text-gray-500 mt-0.5">Sent to payer</p>
-          </div>
-        </div>
-        <Badge
-          variant="outline"
-          className={cn(
-            "flex items-center gap-1 text-xs font-medium flex-shrink-0",
-            dispatchMeta.className,
-          )}
-        >
-          <DispatchIcon className="h-3 w-3" />
+    <div className="flex flex-col gap-3">
+      <ClaimTaskHeader
+        icon={config.icon}
+        title={config.requestTitle}
+        subtitle="Sent to payer"
+      >
+        <Badge variant={dispatchMeta.variant}>
+          <DispatchIcon aria-hidden="true" />
           {dispatchMeta.label}
         </Badge>
-      </div>
+      </ClaimTaskHeader>
 
       {reason && (
-        <div
-          className={cn(
-            "rounded-lg border p-3",
-            config.accentBorder,
-            config.accentBg,
-          )}
-        >
-          <p
-            className={cn(
-              "text-[11px] font-medium uppercase tracking-wide mb-1",
-              config.accentText,
-            )}
-          >
-            Reason
-          </p>
-          <p className="text-sm text-gray-800 leading-relaxed">{reason}</p>
+        <div className="rounded-md border bg-muted/50 p-3">
+          <p className="text-xs text-muted-foreground">Reason</p>
+          <p className="mt-0.5 text-sm leading-relaxed">{reason}</p>
         </div>
       )}
 
       {task.description && (
-        <p className="text-sm text-gray-600 leading-relaxed">
+        <p className="text-sm leading-relaxed text-muted-foreground">
           {task.description}
         </p>
       )}
@@ -510,35 +476,31 @@ const ClaimTaskRequestCard: FC<{ task: Task; variant: ClaimTaskVariant }> = ({
       {(amount || hasDocument) && (
         <div className="flex flex-wrap gap-2">
           {amount && (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700">
-              <IndianRupeeIcon className="h-3.5 w-3.5 text-gray-500" />
+            <Badge variant="secondary" className="tabular-nums">
+              <IndianRupeeIcon aria-hidden="true" />
               {formatCurrency(amount.value)}
-            </span>
+            </Badge>
           )}
           {hasDocument && (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700">
-              <FileTextIcon className="h-3.5 w-3.5 text-gray-500" />
+            <Badge variant="secondary">
+              <FileTextIcon aria-hidden="true" />
               Document attached
-            </span>
+            </Badge>
           )}
         </div>
       )}
 
       {task.dispatch_status === "error" && task.dispatch_error && (
-        <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3">
-          <AlertTriangleIcon className="h-4 w-4 flex-shrink-0 text-rose-600 mt-0.5" />
-          <p className="text-xs text-rose-700 leading-relaxed">
-            {task.dispatch_error}
-          </p>
-        </div>
+        <Alert variant="destructive">
+          <AlertTriangleIcon aria-hidden="true" />
+          <AlertDescription>{task.dispatch_error}</AlertDescription>
+        </Alert>
       )}
 
-      <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-        <span className="font-medium">
-          {authorName ? `Raised by ${authorName}` : "Provider request"}
-        </span>
-        <span>{formatDate(task.created_date)}</span>
-      </div>
+      <TaskMeta
+        label={authorName ? `Raised by ${authorName}` : "Provider request"}
+        date={task.created_date}
+      />
     </div>
   );
 };
@@ -548,7 +510,6 @@ const ClaimTaskResponseCard: FC<{ task: Task; variant: ClaimTaskVariant }> = ({
   variant,
 }) => {
   const config = VARIANT_CONFIG[variant];
-  const Icon = config.icon;
   const response = task.focus as ClaimResponse | undefined;
 
   const code = task.code?.coding?.[0]?.code?.toLowerCase();
@@ -564,87 +525,73 @@ const ClaimTaskResponseCard: FC<{ task: Task; variant: ClaimTaskVariant }> = ({
   const totals = response?.total ?? [];
   const errors = response?.error ?? [];
 
-  const decisionMeta =
+  const decisionMeta: {
+    label: string;
+    variant: BadgeVariant;
+    icon: LucideIcon;
+  } =
     decision === "approved"
       ? {
           label: "Approved",
-          className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+          variant: "green",
           icon: CheckCircle2Icon,
         }
       : decision === "rejected"
         ? {
             label: "Rejected",
-            className: "bg-rose-50 text-rose-700 border-rose-200",
+            variant: "destructive",
             icon: XCircleIcon,
           }
         : {
             label: "Response received",
-            className: "bg-blue-50 text-blue-700 border-blue-200",
+            variant: "blue",
             icon: CheckCircle2Icon,
           };
   const DecisionIcon = decisionMeta.icon;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <div
-            className={cn(
-              "flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg",
-              config.accentIconBg,
-            )}
-          >
-            <Icon className={cn("h-4 w-4", config.accentText)} />
-          </div>
-          <div className="min-w-0">
-            <h4 className="font-semibold text-sm leading-tight text-gray-900">
-              {config.responseTitle}
-            </h4>
-            <p className="text-xs text-gray-500 mt-0.5">Payer response</p>
-          </div>
-        </div>
-        <Badge
-          variant="outline"
-          className={cn(
-            "flex items-center gap-1 text-xs font-medium flex-shrink-0",
-            decisionMeta.className,
-          )}
-        >
-          <DecisionIcon className="h-3 w-3" />
+    <div className="flex flex-col gap-3">
+      <ClaimTaskHeader
+        icon={config.icon}
+        title={config.responseTitle}
+        subtitle="Payer response"
+      >
+        <Badge variant={decisionMeta.variant}>
+          <DecisionIcon aria-hidden="true" />
           {decisionMeta.label}
         </Badge>
-      </div>
+      </ClaimTaskHeader>
 
       {disposition && (
-        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 mb-1">
-            Payer remarks
-          </p>
-          <p className="text-sm text-gray-800 leading-relaxed">{disposition}</p>
+        <div className="rounded-md border bg-muted/50 p-3">
+          <p className="text-xs text-muted-foreground">Payer remarks</p>
+          <p className="mt-0.5 text-sm leading-relaxed">{disposition}</p>
         </div>
       )}
 
       {preAuthRef && (
-        <div className="flex items-center gap-2 text-xs text-gray-600">
-          <HashIcon className="h-3.5 w-3.5 text-gray-400" />
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <HashIcon className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="font-medium">Pre-auth ref:</span>
-          <span className="font-mono text-gray-800">{preAuthRef}</span>
+          <span className="font-mono text-foreground wrap-anywhere">
+            {preAuthRef}
+          </span>
         </div>
       )}
 
       {totals.length > 0 && (
-        <div className="space-y-1.5">
+        <div className="divide-y divide-border rounded-md border">
           {totals.map((total, index) => (
             <div
               key={index}
-              className="flex items-center justify-between rounded-md border border-gray-200 bg-white px-3 py-2"
+              className="flex items-center justify-between gap-2 px-3 py-2"
             >
-              <span className="text-xs text-gray-600">
+              <span className="text-xs text-muted-foreground">
                 {total.category?.coding?.[0]?.display ||
                   total.category?.coding?.[0]?.code ||
                   "Total"}
               </span>
-              <span className="text-sm font-semibold text-gray-900">
+              <span className="text-sm font-semibold tabular-nums">
                 {formatCurrency(total.amount?.value)}
               </span>
             </div>
@@ -653,30 +600,24 @@ const ClaimTaskResponseCard: FC<{ task: Task; variant: ClaimTaskVariant }> = ({
       )}
 
       {errors.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-rose-600">
-            Errors ({errors.length})
-          </p>
-          {errors.map((error, index) => (
-            <div
-              key={index}
-              className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2"
-            >
-              <AlertTriangleIcon className="h-3.5 w-3.5 flex-shrink-0 text-rose-600 mt-0.5" />
-              <span className="text-xs text-rose-700 leading-relaxed">
-                {error.code?.coding?.[0]?.display ||
-                  error.code?.coding?.[0]?.code ||
-                  "Unknown error"}
-              </span>
-            </div>
-          ))}
-        </div>
+        <Alert variant="destructive">
+          <AlertTriangleIcon aria-hidden="true" />
+          <AlertTitle>Errors ({errors.length})</AlertTitle>
+          <AlertDescription>
+            <ul className="flex flex-col gap-1 text-xs">
+              {errors.map((error, index) => (
+                <li key={index}>
+                  {error.code?.coding?.[0]?.display ||
+                    error.code?.coding?.[0]?.code ||
+                    "Unknown error"}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
       )}
 
-      <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-        <span className="font-medium">Payer response</span>
-        <span>{formatDate(task.created_date)}</span>
-      </div>
+      <TaskMeta label="Payer response" date={task.created_date} />
     </div>
   );
 };
@@ -714,16 +655,9 @@ const TaskCard: FC<TaskCardProps> = ({ task }) => {
   };
 
   return (
-    <div className="space-y-4">
-      <Card className="border border-gray-200 shadow-sm bg-white hover:shadow-lg hover:border-gray-300 transition-all duration-200">
-        <CardContent className="p-0">
-          <div className="flex items-start gap-4 p-4">
-            <div className="flex-1 min-w-0">{renderTaskContent()}</div>
-          </div>
-        </CardContent>
-      </Card>
-      <Separator className="my-6" />
-    </div>
+    <Card size="sm">
+      <CardContent className="pt-4">{renderTaskContent()}</CardContent>
+    </Card>
   );
 };
 

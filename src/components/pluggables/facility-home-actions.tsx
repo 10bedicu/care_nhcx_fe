@@ -1,17 +1,15 @@
 import { FC } from "react";
-import { Facility } from "@/types/facility";
+
 import ManageProvider from "@/components/manage-provider";
+import { Facility } from "@/types/facility";
 
 type FacilityHomeActionsProps = {
   facility: Facility;
   className?: string;
 };
 
-const FacilityHomeActions: FC<FacilityHomeActionsProps> = ({
-  facility,
-  className,
-}) => {
-  return <ManageProvider facility={facility} className={className} />;
+const FacilityHomeActions: FC<FacilityHomeActionsProps> = ({ facility }) => {
+  return <ManageProvider facility={facility} />;
 };
 
 export default FacilityHomeActions;

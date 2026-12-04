@@ -23,17 +23,17 @@ export const PayerQueryDispositionAlert: FC<PayerQueryDispositionAlertProps> = (
       : "Payer query on claim";
 
   return (
-    <Alert className="border-amber-300 bg-amber-50 text-amber-900 [&>svg]:text-amber-600">
-      <InfoIcon />
-      <AlertTitle className="text-amber-950">{title}</AlertTitle>
-      <AlertDescription className="space-y-1 text-amber-900">
-        <p className="whitespace-pre-line leading-relaxed">
+    <Alert variant="warning">
+      <InfoIcon aria-hidden="true" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription className="flex flex-col gap-1">
+        <div className="whitespace-pre-line wrap-anywhere">
           {response.disposition?.trim() ? response.disposition : FALLBACK_MESSAGE}
-        </p>
+        </div>
         {response.created_date && (
-          <p className="text-xs text-amber-700">
+          <div className="text-xs">
             Raised on {formatDate(response.created_date)}
-          </p>
+          </div>
         )}
       </AlertDescription>
     </Alert>

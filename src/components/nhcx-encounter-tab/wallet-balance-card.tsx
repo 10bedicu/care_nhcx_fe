@@ -1,7 +1,22 @@
 import { RefreshCwIcon, WalletIcon } from "lucide-react";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
+import { Button } from "@/components/ui/button";
 import { CoverageEligibilityRequest } from "@/types/coverage_eligibility";
 import { FC } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { cn, formatCurrency, toast } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { apis } from "@/apis";
@@ -65,93 +80,107 @@ export const WalletBalanceCard: FC<WalletBalanceCardProps> = ({
     ? formatDistanceToNow(new Date(lastChecked), { addSuffix: true })
     : null;
 
+  const statusText = isSubmitting
+    ? "Submitting…"
+    : isAwaiting
+      ? "Refreshing…"
+      : lastCheckedRelative
+        ? `Last checked ${lastCheckedRelative}`
+        : null;
+
   return (
-    <div className="rounded-xl border-2 border-blue-200 bg-blue-50 p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <WalletIcon className="w-5 h-5 text-blue-600" />
-          <span className="font-semibold text-blue-900">Wallet Balance</span>
-        </div>
-        <div className="flex items-center gap-3 text-xs text-blue-700">
-          {isSubmitting ? (
-            <span>Submitting…</span>
-          ) : isAwaiting ? (
-            <span>Refreshing…</span>
-          ) : lastCheckedRelative ? (
-            <span>Last checked {lastCheckedRelative}</span>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => refreshWalletBalance()}
-            disabled={!canRefresh || isRefreshing}
-            title="Run a new coverage balance check"
-            aria-label="Run a new coverage balance check"
-            className={cn(
-              "flex items-center justify-center rounded-md p-1 text-blue-600 transition-colors hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50",
-            )}
-          >
-            <RefreshCwIcon
-              className={cn("w-4 h-4", isRefreshing && "animate-spin")}
-            />
-          </button>
-        </div>
-      </div>
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <WalletIcon
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          Wallet Balance
+        </CardTitle>
+        {statusText && (
+          <CardDescription className="text-xs">{statusText}</CardDescription>
+        )}
+        <CardAction>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => refreshWalletBalance()}
+                  disabled={!canRefresh || isRefreshing}
+                  aria-label="Run a new coverage balance check"
+                >
+                  {isRefreshing ? (
+                    <Spinner aria-hidden="true" />
+                  ) : (
+                    <RefreshCwIcon aria-hidden="true" />
+                  )}
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>Run a new coverage balance check</TooltipContent>
+          </Tooltip>
+        </CardAction>
+      </CardHeader>
 
-      {isError && (
-        <p className="text-sm text-red-700">
-          The payer could not return the wallet balance. Run a coverage balance
-          check to try again.
-        </p>
-      )}
+      <CardContent className="flex flex-col gap-3">
+        {isError && (
+          <p className="text-sm text-destructive">
+            The payer could not return the wallet balance. Run a coverage
+            balance check to try again.
+          </p>
+        )}
 
-      {!isError && !hasBalance && isAwaiting && (
-        <p className="text-sm text-blue-800">
-          Waiting for the payer to confirm the latest wallet balance.
-        </p>
-      )}
+        {!isError && !hasBalance && isAwaiting && (
+          <p className="text-sm text-muted-foreground">
+            Waiting for the payer to confirm the latest wallet balance.
+          </p>
+        )}
 
-      {!isError && !hasBalance && !isAwaiting && (
-        <p className="text-sm text-blue-800">
-          No wallet balance was returned for this policy.
-        </p>
-      )}
+        {!isError && !hasBalance && !isAwaiting && (
+          <p className="text-sm text-muted-foreground">
+            No wallet balance was returned for this policy.
+          </p>
+        )}
 
-      {hasBalance && (
-        <div className="grid grid-cols-3 gap-3">
-          <div className="bg-white rounded-lg p-3 text-center shadow-sm">
-            <p className="text-xs text-gray-500 font-medium">Total Allowed</p>
-            <p className="text-base font-bold text-gray-900 mt-0.5">
-              {formatCurrency(familyAllowed)}
-            </p>
+        {hasBalance && (
+          <div className="grid gap-2 sm:grid-cols-3">
+            {/* Rows on small screens: three columns cannot fit the amounts. */}
+            <div className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 sm:block sm:p-2 sm:text-center">
+              <p className="text-xs text-muted-foreground">Total Allowed</p>
+              <p className="text-sm font-semibold tabular-nums">
+                {formatCurrency(familyAllowed)}
+              </p>
+            </div>
+            <div className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 sm:block sm:p-2 sm:text-center">
+              <p className="text-xs text-muted-foreground">Total Used</p>
+              <p className="text-sm font-semibold tabular-nums">
+                {formatCurrency(familyUsed)}
+              </p>
+            </div>
+            <div className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 sm:block sm:p-2 sm:text-center">
+              <p className="text-xs text-muted-foreground">Remaining</p>
+              <div className="text-right sm:text-center">
+                <p
+                  className={cn(
+                    "text-sm font-semibold tabular-nums",
+                    isLow ? "text-destructive" : "text-primary",
+                  )}
+                >
+                  {formatCurrency(remaining)}
+                </p>
+                {isLow && (
+                  <p className="text-xs text-destructive">Low balance</p>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="bg-white rounded-lg p-3 text-center shadow-sm">
-            <p className="text-xs text-gray-500 font-medium">Total Used</p>
-            <p className="text-base font-bold text-gray-900 mt-0.5">
-              {formatCurrency(familyUsed)}
-            </p>
-          </div>
-          <div
-            className={cn(
-              "rounded-lg p-3 text-center shadow-sm",
-              isLow ? "bg-red-100" : "bg-green-100",
-            )}
-          >
-            <p className="text-xs text-gray-500 font-medium">Remaining</p>
-            <p
-              className={cn(
-                "text-base font-bold mt-0.5",
-                isLow ? "text-red-700" : "text-green-700",
-              )}
-            >
-              {formatCurrency(remaining)}
-            </p>
-            {isLow && (
-              <p className="text-xs text-red-600 mt-0.5">Low balance</p>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </CardContent>
+    </Card>
   );
 };
 

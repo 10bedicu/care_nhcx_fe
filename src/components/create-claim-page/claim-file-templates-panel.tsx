@@ -1,8 +1,21 @@
 import { ChevronDownIcon, DownloadIcon, FileTextIcon } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 import { Button } from "@/components/ui/button";
 import { CLAIM_FILE_TEMPLATES } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 import { FC, useState } from "react";
 
 export const ClaimFileTemplatesPanel: FC = () => {
@@ -13,65 +26,80 @@ export const ClaimFileTemplatesPanel: FC = () => {
   }
 
   return (
-    <Card className="shadow-lg border-0 bg-gradient-to-br from-background to-muted/20">
-      <CardHeader className="pb-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-primary/10 rounded-lg">
-            <FileTextIcon className="h-5 w-5 text-primary" />
-          </div>
-          <div className="flex-1">
-            <CardTitle className="text-base font-semibold">
-              Document Templates
-            </CardTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Download, fill in and upload as supporting documents
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setCollapsed((prev) => !prev)}
-            className="p-1 rounded-md hover:bg-muted transition-colors"
-            aria-label={collapsed ? "Expand panel" : "Minimize panel"}
-            aria-expanded={!collapsed}
-          >
-            <ChevronDownIcon
-              className={`h-4 w-4 text-muted-foreground transition-transform ${
-                collapsed ? "-rotate-90" : ""
-              }`}
-            />
-          </button>
-        </div>
-      </CardHeader>
-      {!collapsed && (
-        <CardContent className="pt-0 space-y-2">
-          {CLAIM_FILE_TEMPLATES.map((template) => (
-            <div
-              key={template.url}
-              className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-medium truncate">{template.label}</p>
-                {template.description && (
-                  <p className="text-xs text-muted-foreground">
-                    {template.description}
-                  </p>
-                )}
-              </div>
-              <Button asChild variant="outline" size="sm" className="shrink-0">
-                <a
-                  href={template.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download
-                >
-                  <DownloadIcon className="h-4 w-4" />
-                  Download
-                </a>
+    <Card size="sm">
+      <Collapsible
+        open={!collapsed}
+        onOpenChange={(open) => setCollapsed(!open)}
+      >
+        <CardHeader>
+          <CardTitle>Document Templates</CardTitle>
+          <CardDescription className="text-xs">
+            Download, fill in and upload as supporting documents
+          </CardDescription>
+          <CardAction>
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={collapsed ? "Expand panel" : "Minimize panel"}
+              >
+                <ChevronDownIcon
+                  className={cn(
+                    "transition-transform",
+                    collapsed && "-rotate-90",
+                  )}
+                />
               </Button>
-            </div>
-          ))}
-        </CardContent>
-      )}
+            </CollapsibleTrigger>
+          </CardAction>
+        </CardHeader>
+        <CollapsibleContent>
+          <CardContent>
+            <ul className="divide-y divide-border rounded-md border">
+              {CLAIM_FILE_TEMPLATES.map((template) => (
+                <li
+                  key={template.url}
+                  className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-3 py-2"
+                >
+                  <div className="flex min-w-0 flex-1 basis-40 items-start gap-2">
+                    <FileTextIcon
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium wrap-anywhere">
+                        {template.label}
+                      </p>
+                      {template.description && (
+                        <p className="text-xs text-muted-foreground">
+                          {template.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                  >
+                    <a
+                      href={template.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download
+                    >
+                      <DownloadIcon />
+                      Download
+                    </a>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </CollapsibleContent>
+      </Collapsible>
     </Card>
   );
 };

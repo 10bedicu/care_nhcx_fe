@@ -1,5 +1,5 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { CircleMinusIcon, LinkIcon } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { TrashIcon } from "lucide-react";
 import {
   FormControl,
   FormField,
@@ -36,12 +36,9 @@ export function ClaimRelatedSection({
   if (fields.length === 0) return null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center space-x-3 mb-6">
-        <div className="p-2 bg-primary/10 rounded-lg">
-          <LinkIcon className="w-5 h-5 text-primary" />
-        </div>
-        <div>
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-lg font-semibold">Related claim</h3>
           <p className="text-sm text-muted-foreground">
             This claim is linked to a prior claim. The details are set
@@ -50,7 +47,7 @@ export function ClaimRelatedSection({
         </div>
       </div>
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-3">
         {fields.map((field, index) => {
           const claimId = form.getValues(`related.${index}.claim`);
           const isLocked = claimId === lockedClaimId;
@@ -66,7 +63,7 @@ export function ClaimRelatedSection({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -97,55 +94,48 @@ function RelatedClaimCard({
     : `#${claimId.slice(0, 6)}…`;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex justify-between items-center gap-2">
-          <FormField
-            control={form.control}
-            name={`related.${index}.claim`}
-            render={() => (
-              <FormItem className="space-y-1.5 w-full">
+    <Card size="sm">
+      <CardContent className="grid gap-4 p-4 sm:grid-cols-2">
+        <FormField
+          control={form.control}
+          name={`related.${index}.claim`}
+          render={() => (
+            <FormItem className="sm:col-span-2">
+              <div className="flex items-center justify-between gap-2">
                 <FormLabel>Claim</FormLabel>
-                <FormControl>
-                  {isLoading ? (
-                    <Skeleton className="h-10 w-full" />
-                  ) : (
-                    <Input
-                      value={claimLabel}
-                      disabled
-                      className="bg-muted cursor-not-allowed"
-                    />
-                  )}
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          {!isLocked && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onRemove}
-              className="mt-6"
-            >
-              <CircleMinusIcon className="h-6 w-6 text-danger-500" />
-            </Button>
+                {!isLocked && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Remove related claim"
+                    onClick={onRemove}
+                  >
+                    <TrashIcon className="text-destructive" />
+                  </Button>
+                )}
+              </div>
+              <FormControl>
+                {isLoading ? (
+                  <Skeleton className="h-12 w-full md:h-10" />
+                ) : (
+                  <Input value={claimLabel} disabled />
+                )}
+              </FormControl>
+              <FormMessage />
+            </FormItem>
           )}
-        </div>
-      </CardHeader>
-      <CardContent className="grid sm:grid-cols-2 gap-4">
+        />
         <FormField
           control={form.control}
           name={`related.${index}.relationship`}
           render={({ field }) => (
-            <FormItem className="space-y-1.5">
+            <FormItem>
               <FormLabel>Relationship</FormLabel>
               <FormControl>
                 <Input
                   value={field.value?.display ?? field.value?.code ?? ""}
                   disabled
-                  className="bg-muted cursor-not-allowed"
                 />
               </FormControl>
               <FormMessage />
@@ -156,14 +146,10 @@ function RelatedClaimCard({
           control={form.control}
           name={`related.${index}.reference`}
           render={({ field }) => (
-            <FormItem className="space-y-1.5">
+            <FormItem>
               <FormLabel>Reference</FormLabel>
               <FormControl>
-                <Input
-                  value={field.value ?? ""}
-                  disabled
-                  className="bg-muted cursor-not-allowed"
-                />
+                <Input value={field.value ?? ""} disabled />
               </FormControl>
               <FormMessage />
             </FormItem>

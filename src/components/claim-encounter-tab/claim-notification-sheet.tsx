@@ -1,7 +1,9 @@
 import { FC, useState } from "react";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -10,7 +12,8 @@ import {
 import { BellIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Claim } from "@/types/claim";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Spinner } from "@/components/ui/spinner";
 import TaskCard from "./task-card";
 import { apis } from "@/apis";
 import { useQuery } from "@tanstack/react-query";
@@ -31,59 +34,47 @@ const ClaimNotificationSheet: FC<ClaimNotificationSheetProps> = ({ claim }) => {
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon">
-          <BellIcon className="h-5 w-5" />
+        <Button variant="ghost" size="icon-sm">
+          <BellIcon aria-hidden="true" />
           <span className="sr-only">View notifications</span>
         </Button>
       </SheetTrigger>
-      <SheetContent side="right">
-        <SheetHeader className="pb-6 border-b border-gray-100">
-          <SheetTitle className="flex items-center gap-3 text-xl">
-            <div className="p-2 bg-blue-50 rounded-lg">
-              <BellIcon className="h-6 w-6 text-primary-600" />
-            </div>
-            <div>
-              <div className="font-semibold text-gray-900 capitalize">
-                {claim.use} #{claim.id.slice(0, 8)}
-              </div>
-              <div className="text-sm font-normal text-gray-500 mt-1">
-                {tasks?.count ?? 0} total notification(s)
-              </div>
-            </div>
+      <SheetContent side="right" size="md" className="overflow-hidden">
+        <SheetHeader>
+          <SheetTitle className="capitalize">
+            {claim.use} #{claim.id.slice(0, 8)}
           </SheetTitle>
+          <SheetDescription>
+            {tasks?.count ?? 0} total notification(s)
+          </SheetDescription>
         </SheetHeader>
 
-        <ScrollArea className="flex-1 px-4 mt-6">
-          <div className="space-y-2">
-            {isLoading ? (
-              <div className="text-center py-12">
-                <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600 mx-auto mb-4"></div>
-                <p className="text-gray-600 font-medium">
-                  Loading notifications...
-                </p>
-                <p className="text-sm text-gray-500 mt-1">
-                  Please wait while we fetch your tasks
-                </p>
-              </div>
-            ) : !tasks?.results || tasks.results.length === 0 ? (
-              <div className="text-center py-12">
-                <div className="p-3 bg-gray-50 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                  <BellIcon className="h-8 w-8 text-gray-400" />
-                </div>
-                <p className="text-gray-600 font-medium mb-2">
-                  No notifications found
-                </p>
-                <p className="text-sm text-gray-500">
-                  There are no tasks or notifications for this claim
-                </p>
-              </div>
-            ) : (
-              tasks.results.map((task) => (
+        <SheetBody>
+          {isLoading ? (
+            <div className="flex flex-col items-center gap-1 py-12 text-center">
+              <Spinner className="mb-2 size-6 text-primary" />
+              <p className="text-sm font-medium">Loading notifications...</p>
+              <p className="text-sm text-muted-foreground">
+                Please wait while we fetch your tasks
+              </p>
+            </div>
+          ) : !tasks?.results || tasks.results.length === 0 ? (
+            <EmptyState
+              className="py-12"
+              icon={
+                <BellIcon className="size-6 text-primary" aria-hidden="true" />
+              }
+              title="No notifications found"
+              description="There are no tasks or notifications for this claim"
+            />
+          ) : (
+            <div className="flex flex-col gap-3">
+              {tasks.results.map((task) => (
                 <TaskCard key={task.identifier} task={task} />
-              ))
-            )}
-          </div>
-        </ScrollArea>
+              ))}
+            </div>
+          )}
+        </SheetBody>
       </SheetContent>
     </Sheet>
   );

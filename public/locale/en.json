@@ -1,1 +1,14 @@
-{}
+{
+  "ENCOUNTER_TAB__claims": "Insurance Claims",
+  "autocomplete_no_options": "No options found",
+  "autocomplete_search_placeholder": "Search option...",
+  "autocomplete_select_placeholder": "Select...",
+  "clear": "Clear",
+  "close": "Close",
+  "go_to_next_years": "Go to the next {{years}} years",
+  "go_to_previous_years": "Go to the previous {{years}} years",
+  "loading": "Loading...",
+  "pick_a_date": "Pick a date",
+  "remove": "Remove",
+  "search": "Search"
+}

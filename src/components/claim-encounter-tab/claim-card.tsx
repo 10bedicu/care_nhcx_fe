@@ -5,7 +5,6 @@ import {
   CalendarIcon,
   CheckCircleIcon,
   ChevronDownIcon,
-  ChevronUpIcon,
   ClipboardCopyIcon,
   SendIcon,
   WalletIcon,
@@ -15,7 +14,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -24,16 +22,25 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { FC, ReactNode, useMemo, useState } from "react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { FC, Fragment, ReactNode, useMemo, useState } from "react";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Claim, ClaimResponse } from "@/types/claim";
+import { Claim, ClaimPriorityChoice, ClaimResponse } from "@/types/claim";
 import ClaimNotificationSheet from "./claim-notification-sheet";
 import {
-  itemStatusBadgeClass,
+  itemStatusBadgeVariant,
   parseItemAdjudication,
   parseQueryNotes,
 } from "@/lib/claim-response";
@@ -49,50 +56,35 @@ interface ClaimCardProps {
 
 type ResponseStatus = {
   label: string;
-  colorClass: string;
-  iconColorClass: string;
+  variant: BadgeVariant;
+};
+
+const PRIORITY_BADGE_VARIANT: Record<ClaimPriorityChoice, BadgeVariant> = {
+  stat: "destructive",
+  normal: "blue",
+  deferred: "secondary",
 };
 
 function getResponseStatus(claim: Claim): ResponseStatus {
   const response = claim.latest_response;
 
   if (claim.status === "cancelled") {
-    return {
-      label: "Cancelled",
-      colorClass: "text-gray-500",
-      iconColorClass: "text-gray-500",
-    };
+    return { label: "Cancelled", variant: "secondary" };
   }
 
   // Dispatch-level status takes priority when it gives us specific information
   if (claim.dispatch_status === "error") {
-    return {
-      label: "Submission Failed",
-      colorClass: "text-red-600",
-      iconColorClass: "text-red-500",
-    };
+    return { label: "Submission Failed", variant: "destructive" };
   }
   if (claim.dispatch_status === "pending") {
-    return {
-      label: "Not Submitted",
-      colorClass: "text-gray-500",
-      iconColorClass: "text-gray-400",
-    };
+    return { label: "Not Submitted", variant: "secondary" };
   }
   if (claim.dispatch_status === "awaiting") {
-    return {
-      label: "Awaiting Response",
-      colorClass: "text-blue-600",
-      iconColorClass: "text-blue-500",
-    };
+    return { label: "Awaiting Response", variant: "amber" };
   }
 
   if (!response) {
-    return {
-      label: "Pending",
-      colorClass: "text-yellow-500",
-      iconColorClass: "text-yellow-500",
-    };
+    return { label: "Pending", variant: "amber" };
   }
 
   // Adjudication-based status (preferred)
@@ -101,44 +93,18 @@ function getResponseStatus(claim: Claim): ResponseStatus {
   );
   const code = statusEntry?.reason?.coding?.[0]?.code?.toLowerCase();
 
-  if (code === "approved")
-    return {
-      label: "Approved",
-      colorClass: "text-green-600",
-      iconColorClass: "text-green-500",
-    };
-  if (code === "queried")
-    return {
-      label: "Queried",
-      colorClass: "text-amber-600",
-      iconColorClass: "text-amber-500",
-    };
+  if (code === "approved") return { label: "Approved", variant: "green" };
+  if (code === "queried") return { label: "Queried", variant: "amber" };
   if (code === "rejected")
-    return {
-      label: "Rejected",
-      colorClass: "text-red-600",
-      iconColorClass: "text-red-500",
-    };
+    return { label: "Rejected", variant: "destructive" };
 
   // Outcome fallback
   if (response.outcome === "queued")
-    return {
-      label: "Queried",
-      colorClass: "text-amber-600",
-      iconColorClass: "text-amber-500",
-    };
+    return { label: "Queried", variant: "amber" };
   if (response.outcome === "error")
-    return {
-      label: "Error",
-      colorClass: "text-red-600",
-      iconColorClass: "text-red-500",
-    };
+    return { label: "Error", variant: "destructive" };
   if (response.outcome === "complete")
-    return {
-      label: "Processed",
-      colorClass: "text-blue-600",
-      iconColorClass: "text-blue-500",
-    };
+    return { label: "Processed", variant: "blue" };
 
   // Amount-based fallback
   const totalRequested =
@@ -152,48 +118,33 @@ function getResponseStatus(claim: Claim): ResponseStatus {
       0
     ) ?? 0;
 
-  if (totalApproved === 0)
-    return {
-      label: "Rejected",
-      colorClass: "text-red-600",
-      iconColorClass: "text-red-500",
-    };
+  if (totalApproved === 0) return { label: "Rejected", variant: "destructive" };
   if (totalApproved >= totalRequested)
-    return {
-      label: "Approved",
-      colorClass: "text-green-600",
-      iconColorClass: "text-green-500",
-    };
-  return {
-    label: "Partially Approved",
-    colorClass: "text-orange-600",
-    iconColorClass: "text-orange-500",
-  };
+    return { label: "Approved", variant: "green" };
+  return { label: "Partially Approved", variant: "amber" };
 }
 
 function StatusIcon({
   label,
-  iconColorClass,
+  className,
 }: {
   label: string;
-  iconColorClass: string;
+  className?: string;
 }) {
-  if (label === "Approved" || label === "Processed")
-    return <CheckCircleIcon className={cn("w-4 h-4", iconColorClass)} />;
-  if (label === "Partially Approved")
-    return <CheckCircleIcon className={cn("w-4 h-4", iconColorClass)} />;
+  if (
+    label === "Approved" ||
+    label === "Processed" ||
+    label === "Partially Approved"
+  )
+    return <CheckCircleIcon className={className} aria-hidden="true" />;
   if (
     label === "Rejected" ||
     label === "Error" ||
     label === "Cancelled" ||
     label === "Submission Failed"
   )
-    return <XCircleIcon className={cn("w-4 h-4", iconColorClass)} />;
-  if (label === "Not Submitted")
-    return <AlarmClockMinusIcon className={cn("w-4 h-4", iconColorClass)} />;
-  return (
-    <AlarmClockMinusIcon className={cn("w-4 h-4 animate-pulse", iconColorClass)} />
-  );
+    return <XCircleIcon className={className} aria-hidden="true" />;
+  return <AlarmClockMinusIcon className={className} aria-hidden="true" />;
 }
 
 function getResponseTypeLabel(use: string | null | undefined): string {
@@ -281,130 +232,149 @@ const ClaimCard: FC<ClaimCardProps> = ({
   return (
     <Card>
       <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-        <CardHeader className="flex flex-col gap-3 bg-gray-50 border-t rounded-t-lg">
-          <div className="flex justify-between items-start">
-            <div>
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div className="flex min-w-0 flex-col gap-1">
               <CardTitle className="capitalize">{claim.use}</CardTitle>
-              <CardDescription>
-                <p>Claim ID: #{claim.id}</p>
-                <p>Flow ID: #{claim.claim_flow_id}</p>
+              <CardDescription className="text-xs">
+                <p className="wrap-anywhere">Claim ID: #{claim.id}</p>
+                <p className="wrap-anywhere">Flow ID: #{claim.claim_flow_id}</p>
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={responseStatus.variant}>
+                <StatusIcon label={responseStatus.label} />
+                {responseStatus.label}
+              </Badge>
+              {responseTypeLabel && (
+                <Badge variant="outline">{responseTypeLabel}</Badge>
+              )}
               {claim.is_paid ? (
-                <Badge className="gap-1 text-xs bg-green-100 text-green-700 hover:bg-green-100">
-                  <CheckCircleIcon className="w-3 h-3" />
+                <Badge variant="green">
+                  <CheckCircleIcon aria-hidden="true" />
                   Paid
                 </Badge>
               ) : (
                 claim.payment_received && (
-                  <Badge className="gap-1 text-xs bg-blue-100 text-blue-700 hover:bg-blue-100">
-                    <BanknoteIcon className="w-3 h-3" />
+                  <Badge variant="blue">
+                    <BanknoteIcon aria-hidden="true" />
                     Payment received
                   </Badge>
                 )
               )}
               {copayApplies && (
-                <Badge className="gap-1 text-xs bg-amber-100 text-amber-700 hover:bg-amber-100">
-                  <WalletIcon className="w-3 h-3" />
+                <Badge variant="amber">
+                  <WalletIcon aria-hidden="true" />
                   Copay {formatCurrency(copay!)}
                 </Badge>
               )}
               <Badge
-                className={cn("capitalize text-xs", {
-                  "bg-green-200 text-green-600": claim.priority === "stat",
-                  "bg-yellow-200 text-yellow-600": claim.priority === "normal",
-                  "bg-red-200 text-red-600": claim.priority === "deferred",
-                })}
+                variant={PRIORITY_BADGE_VARIANT[claim.priority]}
+                className="capitalize"
               >
                 {claim.priority}
               </Badge>
             </div>
           </div>
-          <div className="mt-6 flex justify-between items-center">
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-2">
-                <StatusIcon
-                  label={responseStatus.label}
-                  iconColorClass={responseStatus.iconColorClass}
-                />
-                <span
-                  className={cn(
-                    "capitalize font-medium text-sm",
-                    responseStatus.colorClass,
-                  )}
-                >
-                  {responseStatus.label}
-                </span>
-              </div>
-              {responseTypeLabel && (
-                <>
-                  <span className="text-gray-300">·</span>
-                  <Badge
-                    variant="outline"
-                    className="text-xs font-normal text-gray-600"
-                  >
-                    {responseTypeLabel}
-                  </Badge>
-                </>
-              )}
-            </div>
-            <div className="text-2xl font-bold">
-              {formatCurrency(headerAmount)}
-            </div>
-          </div>
         </CardHeader>
 
-        <CollapsibleContent>
-          <CardContent>
-            <div className="mt-6 space-y-5">
-              {claim.dispatch_status === "error" && (
-                <Alert className="bg-red-50 border-red-200">
-                  <XCircleIcon className="h-4 w-4 text-red-600" />
-                  <AlertDescription>
-                    <p className="font-semibold text-red-800 mb-1">
-                      Gateway submission failed
-                    </p>
-                    {claim.dispatch_error && (
-                      <p className="text-xs text-red-700">
-                        {claim.dispatch_error}
-                      </p>
+        <CardContent className="flex flex-col gap-4">
+          {headerBanner}
+
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <div className="text-2xl leading-tight font-bold tabular-nums">
+                {formatCurrency(headerAmount)}
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1">
+                  <CalendarIcon className="size-3.5" aria-hidden="true" />
+                  <span>Created on: {formatDate(claim.created_date)}</span>
+                </div>
+                {claim.dispatched_at && (
+                  <div className="flex items-center gap-1">
+                    <SendIcon className="size-3.5" aria-hidden="true" />
+                    <span>
+                      Submitted on: {formatDate(claim.dispatched_at)}
+                    </span>
+                  </div>
+                )}
+                {response &&
+                  responseStatus.label !== "Pending" &&
+                  responseStatus.label !== "Not Submitted" &&
+                  responseStatus.label !== "Awaiting Response" &&
+                  responseStatus.label !== "Submission Failed" && (
+                    <div className="flex items-center gap-1">
+                      <StatusIcon
+                        label={responseStatus.label}
+                        className="size-3.5"
+                      />
+                      <span>
+                        {responseStatus.label} on:{" "}
+                        {formatDate(response.created_date)}
+                      </span>
+                    </div>
+                  )}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <ClaimNotificationSheet claim={claim} />
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="icon-sm">
+                  <ChevronDownIcon
+                    className={cn(
+                      "transition-transform",
+                      isOpen && "rotate-180",
                     )}
-                  </AlertDescription>
+                    aria-hidden="true"
+                  />
+                  <span className="sr-only">Toggle details</span>
+                </Button>
+              </CollapsibleTrigger>
+            </div>
+          </div>
+
+          <CollapsibleContent className="border-t pt-4">
+            <div className="flex flex-col gap-5">
+              {claim.dispatch_status === "error" && (
+                <Alert variant="destructive">
+                  <XCircleIcon aria-hidden="true" />
+                  <AlertTitle>Gateway submission failed</AlertTitle>
+                  {claim.dispatch_error && (
+                    <AlertDescription>{claim.dispatch_error}</AlertDescription>
+                  )}
                 </Alert>
               )}
 
               {response && (
-                <div className="rounded-lg border border-gray-200 bg-white p-4 space-y-3">
+                <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
                   {response.disposition && (
                     <div>
-                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                      <p className="text-xs text-muted-foreground">
                         Payer Note
                       </p>
-                      <p className="mt-0.5 text-sm text-gray-800">
-                        {response.disposition}
-                      </p>
+                      <p className="mt-0.5 text-sm">{response.disposition}</p>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-3 empty:hidden sm:grid-cols-2">
                     {payerClaimNumber && (
-                      <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground">
                           Payer Claim No.
                         </p>
-                        <p className="mt-0.5 font-mono text-gray-800 break-all">
+                        <p className="mt-0.5 font-mono text-sm font-medium break-all">
                           {payerClaimNumber}
                         </p>
                       </div>
                     )}
 
                     {claimTypeDisplay && (
-                      <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground">
                           Claim Type
                         </p>
-                        <p className="mt-0.5 text-gray-800">
+                        <p className="mt-0.5 text-sm font-medium">
                           {claimTypeDisplay}
                         </p>
                       </div>
@@ -413,20 +383,20 @@ const ClaimCard: FC<ClaimCardProps> = ({
 
                   {showPreAuthRef && (
                     <div>
-                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                      <p className="text-xs text-muted-foreground">
                         Pre-Authorization Reference
                       </p>
-                      <div className="mt-1 flex items-center gap-2">
-                        <p className="font-mono text-sm text-gray-800 break-all">
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <p className="font-mono text-sm font-medium break-all">
                           {response.pre_auth_ref}
                         </p>
                         <Button
                           variant="ghost"
-                          size="sm"
-                          className="h-7 px-2 text-xs flex-shrink-0 text-gray-500 hover:text-gray-900"
+                          size="xs"
+                          className="shrink-0"
                           onClick={copyPreAuthRef}
                         >
-                          <ClipboardCopyIcon className="w-3.5 h-3.5 mr-1" />
+                          <ClipboardCopyIcon aria-hidden="true" />
                           {copied ? "Copied!" : "Copy"}
                         </Button>
                       </div>
@@ -436,11 +406,9 @@ const ClaimCard: FC<ClaimCardProps> = ({
               )}
 
               {response?.total && response.total.length > 0 && (
-                <div>
-                  <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">
-                    Totals
-                  </p>
-                  <div className="rounded-lg border border-gray-200 bg-white divide-y divide-gray-100">
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm font-medium">Totals</p>
+                  <div className="divide-y divide-border rounded-md border">
                     {[
                       { label: "Submitted", value: totals.submitted },
                       { label: "Eligible", value: totals.eligible },
@@ -457,45 +425,45 @@ const ClaimCard: FC<ClaimCardProps> = ({
                         <div
                           key={row.label}
                           className={cn(
-                            "flex justify-between items-center px-4 py-2.5 text-sm",
-                            row.highlight && "bg-green-50",
+                            "flex items-center justify-between gap-3 px-3 py-2 text-sm",
+                            row.highlight && "bg-muted/50",
                           )}
                         >
                           <span
                             className={cn(
-                              "text-gray-600",
-                              row.highlight && "font-semibold text-gray-900",
+                              "text-muted-foreground",
+                              row.highlight && "font-semibold text-foreground",
                             )}
                           >
                             {row.label}
                           </span>
-                          <span
-                            className={cn(
-                              "font-medium text-gray-900",
-                              row.highlight && "font-bold text-green-700",
-                            )}
-                          >
-                            {responseStatus.label === "Queried" &&
-                            row.value === 0 &&
-                            row.highlight
-                              ? "Pending adjudication"
-                              : formatCurrency(row.value!)}
-                          </span>
+                          {responseStatus.label === "Queried" &&
+                          row.value === 0 &&
+                          row.highlight ? (
+                            <Badge variant="amber">Pending adjudication</Badge>
+                          ) : (
+                            <span
+                              className={cn(
+                                "font-medium tabular-nums",
+                                row.highlight && "font-semibold text-primary",
+                              )}
+                            >
+                              {formatCurrency(row.value!)}
+                            </span>
+                          )}
                         </div>
                       ))}
                     {typeof approvalShortfallPercent === "number" && (
-                      <div className="flex justify-between items-center px-4 py-2.5 text-sm">
-                        <span className="text-gray-600">
+                      <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                        <span className="text-muted-foreground">
                           Shortfall Difference (Submitted vs Approved)
                         </span>
-                        <span
-                          className={cn(
-                            "font-medium",
-                            hasShortfall ? "text-amber-700" : "text-green-700",
-                          )}
+                        <Badge
+                          variant={hasShortfall ? "amber" : "green"}
+                          className="tabular-nums"
                         >
                           {approvalShortfallPercent.toFixed(1)}%
-                        </span>
+                        </Badge>
                       </div>
                     )}
                   </div>
@@ -503,291 +471,210 @@ const ClaimCard: FC<ClaimCardProps> = ({
               )}
 
               {hasCopay && (
-                <div>
-                  <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">
-                    Patient Copay
-                  </p>
-                  <div className="rounded-lg border border-gray-200 bg-white">
-                    <div className="flex justify-between items-center px-4 py-2.5 text-sm">
-                      <span className="text-gray-600">
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm font-medium">Patient Copay</p>
+                  <div className="rounded-md border">
+                    <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                      <span className="text-muted-foreground">
                         Copay (out-of-pocket)
                       </span>
-                      <span
-                        className={cn(
-                          "font-medium",
-                          copayApplies ? "text-amber-700" : "text-green-700",
-                        )}
+                      <Badge
+                        variant={copayApplies ? "amber" : "green"}
+                        className="tabular-nums"
                       >
                         {formatCurrency(copay!)}
-                      </span>
+                      </Badge>
                     </div>
                   </div>
                 </div>
               )}
 
-              <div>
-                <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">
-                  Items
-                </p>
-                <div className="max-sm:-mx-6 flow-root overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead>
-                      <tr>
-                        <th className="py-3 pl-0 pr-3 text-left text-xs font-semibold text-gray-700">
-                          Item
-                        </th>
-                        <th className="py-3 px-3 text-right text-xs font-semibold text-gray-700">
-                          Submitted
-                        </th>
-                        {response && (
-                          <>
-                            <th className="py-3 px-3 text-right text-xs font-semibold text-gray-700">
-                              Eligible
-                            </th>
-                            <th className="py-3 px-3 text-center text-xs font-semibold text-gray-700">
-                              Elig.&nbsp;%
-                            </th>
-                            <th className="py-3 px-3 text-center text-xs font-semibold text-gray-700">
-                              Qty
-                            </th>
-                          </>
-                        )}
-                        <th className="py-3 px-3 text-center text-xs font-semibold text-gray-700">
-                          Status
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {claim.item?.map((item) => {
-                        const respItem = response?.item?.find(
-                          (r) => r.itemSequence === item.sequence,
-                        );
-                        const parsed = respItem
-                          ? parseItemAdjudication(respItem)
-                          : null;
-                        const claimedAmount =
-                          item.unit_price * item.quantity.value;
-                        const queryNotes = parseQueryNotes(
-                          parsed?.notes ?? null,
-                        );
-
-                        const totalCols = response ? 6 : 3;
-                        const hasNotes = queryNotes.length > 0;
-
-                        return (
-                          <>
-                            <tr key={item.sequence}>
-                              <td className="pt-3 pb-2 pl-0 pr-3 text-sm">
-                                <div className="font-medium text-gray-900">
-                                  {item.product_or_service.code}
-                                </div>
-                                <div className="text-xs text-gray-500 mt-0.5">
-                                  {item.product_or_service.display}
-                                </div>
-                              </td>
-                              <td className="pt-3 pb-2 px-3 text-right text-sm text-gray-600 whitespace-nowrap">
-                                {parsed?.submitted !== null && parsed !== null
-                                  ? formatCurrency(parsed.submitted!)
-                                  : formatCurrency(claimedAmount)}
-                              </td>
-                              {response && (
-                                <>
-                                  <td className="pt-3 pb-2 px-3 text-right text-sm text-gray-600 whitespace-nowrap">
-                                    {parsed?.eligible !== null &&
-                                    parsed !== null
-                                      ? formatCurrency(parsed.eligible!)
-                                      : "—"}
-                                  </td>
-                                  <td className="pt-3 pb-2 px-3 text-center text-sm text-gray-600">
-                                    {parsed?.eligPercent !== null &&
-                                    parsed !== null
-                                      ? `${parsed.eligPercent}%`
-                                      : "—"}
-                                  </td>
-                                  <td className="pt-3 pb-2 px-3 text-center text-sm text-gray-600">
-                                    {parsed?.eligQuantity !== null &&
-                                    parsed !== null
-                                      ? parsed.eligQuantity
-                                      : "—"}
-                                  </td>
-                                </>
-                              )}
-                              <td className="pt-3 pb-2 px-3 text-center">
-                                {parsed ? (
-                                  <Badge
-                                    className={cn(
-                                      "text-xs capitalize",
-                                      itemStatusBadgeClass(parsed.itemStatus),
-                                    )}
-                                  >
-                                    {parsed.itemStatus ?? "—"}
-                                  </Badge>
-                                ) : (
-                                  <Badge className="bg-gray-100 text-gray-600 border border-gray-200 text-xs">
-                                    Pending
-                                  </Badge>
-                                )}
-                              </td>
-                            </tr>
-                            <tr
-                              key={`${item.sequence}-notes`}
-                              className="border-b border-gray-100"
-                            >
-                              <td
-                                colSpan={totalCols}
-                                className={cn(
-                                  "pl-0 pr-0",
-                                  hasNotes ? "pb-3 pt-1" : "pb-0",
-                                )}
-                              >
-                                {hasNotes && (
-                                  <div className="text-xs text-gray-500">
-                                    <span className="font-medium text-gray-600">
-                                      Note:{" "}
-                                    </span>
-                                    {queryNotes.length > 1 ? (
-                                      <ul className="mt-0.5 list-disc list-inside space-y-0.5">
-                                        {queryNotes.map((n, i) => (
-                                          <li key={i}>{n}</li>
-                                        ))}
-                                      </ul>
-                                    ) : (
-                                      <span>{queryNotes[0]}</span>
-                                    )}
-                                  </div>
-                                )}
-                              </td>
-                            </tr>
-                          </>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <th
-                          scope="row"
-                          colSpan={response ? 5 : 2}
-                          className="pt-4 pr-3 text-right text-xs font-normal text-gray-500"
-                        >
-                          Total Submitted
-                        </th>
-                        <td className="pt-4 px-3 text-right text-sm text-gray-500">
-                          {formatCurrency(
-                            claim.item?.reduce(
-                              (sum, item) =>
-                                sum + item.unit_price * item.quantity.value,
-                              0,
-                            ),
-                          )}
-                        </td>
-                      </tr>
-                      {totals.benefit !== null && (
-                        <tr>
-                          <th
-                            scope="row"
-                            colSpan={response ? 5 : 2}
-                            className="pt-2 pr-3 text-right text-xs font-semibold text-gray-700"
-                          >
-                            Benefit Payable
-                          </th>
-                          <td className="pt-2 px-3 text-right text-sm font-semibold text-green-700">
-                            {formatCurrency(totals.benefit)}
-                          </td>
-                        </tr>
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-medium">Items</p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Item</TableHead>
+                      <TableHead className="text-right">Submitted</TableHead>
+                      {response && (
+                        <>
+                          <TableHead className="text-right">Eligible</TableHead>
+                          <TableHead className="text-right">
+                            Elig.&nbsp;%
+                          </TableHead>
+                          <TableHead className="text-right">Qty</TableHead>
+                        </>
                       )}
-                    </tfoot>
-                  </table>
-                </div>
+                      <TableHead className="text-right">Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {claim.item?.map((item) => {
+                      const respItem = response?.item?.find(
+                        (r) => r.itemSequence === item.sequence,
+                      );
+                      const parsed = respItem
+                        ? parseItemAdjudication(respItem)
+                        : null;
+                      const claimedAmount =
+                        item.unit_price * item.quantity.value;
+                      const queryNotes = parseQueryNotes(
+                        parsed?.notes ?? null,
+                      );
+
+                      const totalCols = response ? 6 : 3;
+                      const hasNotes = queryNotes.length > 0;
+
+                      return (
+                        <Fragment key={item.sequence}>
+                          <TableRow className={cn(hasNotes && "border-0")}>
+                            <TableCell className="min-w-40 whitespace-normal">
+                              <div className="font-medium">
+                                {item.product_or_service.code}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {item.product_or_service.display}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {parsed?.submitted !== null && parsed !== null
+                                ? formatCurrency(parsed.submitted!)
+                                : formatCurrency(claimedAmount)}
+                            </TableCell>
+                            {response && (
+                              <>
+                                <TableCell className="text-right tabular-nums">
+                                  {parsed?.eligible !== null && parsed !== null
+                                    ? formatCurrency(parsed.eligible!)
+                                    : "—"}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {parsed?.eligPercent !== null &&
+                                  parsed !== null
+                                    ? `${parsed.eligPercent}%`
+                                    : "—"}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {parsed?.eligQuantity !== null &&
+                                  parsed !== null
+                                    ? parsed.eligQuantity
+                                    : "—"}
+                                </TableCell>
+                              </>
+                            )}
+                            <TableCell className="text-right">
+                              {parsed ? (
+                                <Badge
+                                  variant={itemStatusBadgeVariant(
+                                    parsed.itemStatus,
+                                  )}
+                                  className="capitalize"
+                                >
+                                  {parsed.itemStatus ?? "—"}
+                                </Badge>
+                              ) : (
+                                <Badge variant="amber">Pending</Badge>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                          {hasNotes && (
+                            <TableRow>
+                              <TableCell
+                                colSpan={totalCols}
+                                className="pt-0 text-xs whitespace-normal text-muted-foreground"
+                              >
+                                <span className="font-medium">Note: </span>
+                                {queryNotes.length > 1 ? (
+                                  <ul className="mt-0.5 flex list-inside list-disc flex-col gap-0.5">
+                                    {queryNotes.map((n, i) => (
+                                      <li key={i}>{n}</li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <span>{queryNotes[0]}</span>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow>
+                      <TableCell
+                        colSpan={response ? 5 : 2}
+                        className="text-right text-xs font-normal text-muted-foreground"
+                      >
+                        Total Submitted
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCurrency(
+                          claim.item?.reduce(
+                            (sum, item) =>
+                              sum + item.unit_price * item.quantity.value,
+                            0,
+                          ),
+                        )}
+                      </TableCell>
+                    </TableRow>
+                    {totals.benefit !== null && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={response ? 5 : 2}
+                          className="text-right text-xs font-semibold"
+                        >
+                          Benefit Payable
+                        </TableCell>
+                        <TableCell className="text-right font-semibold text-primary tabular-nums">
+                          {formatCurrency(totals.benefit)}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableFooter>
+                </Table>
               </div>
 
               {response?.error && response.error.length > 0 && (
-                <div>
-                  <Separator className="mb-4" />
-                  <Alert className="bg-red-50 border-red-200">
-                    <AlertCircleIcon className="h-4 w-4 text-red-600" />
+                <>
+                  <Separator />
+                  <Alert variant="destructive">
+                    <AlertCircleIcon aria-hidden="true" />
+                    <AlertTitle>Payer returned errors</AlertTitle>
                     <AlertDescription>
-                      <p className="font-semibold text-red-800 mb-2">
-                        Payer returned errors
-                      </p>
-                      <div className="space-y-1.5">
+                      <ul className="flex flex-col gap-1 text-xs">
                         {response.error.map((e, i) => {
                           const code = e.code?.coding?.[0]?.code;
                           const display = e.code?.coding?.[0]?.display;
                           const field = e.expression?.[0] ?? null;
                           return (
-                            <div key={i} className="text-xs text-red-700">
-                              <span className="font-medium font-mono">
+                            <li key={i}>
+                              <span className="font-mono font-medium">
                                 {code}
                               </span>
                               {display && (
                                 <span className="ml-1.5">{display}</span>
                               )}
                               {field && (
-                                <span className="ml-1.5 text-red-500 font-mono">
+                                <span className="ml-1.5 font-mono opacity-80">
                                   ({field})
                                 </span>
                               )}
-                            </div>
+                            </li>
                           );
                         })}
-                      </div>
+                      </ul>
                     </AlertDescription>
                   </Alert>
-                </div>
+                </>
               )}
             </div>
-          </CardContent>
-        </CollapsibleContent>
+          </CollapsibleContent>
 
-        <CardFooter
-          className={cn("flex flex-col gap-3 p-4 pt-4", isOpen && "border-t")}
-        >
-          {headerBanner && <div className="w-full">{headerBanner}</div>}
-          <div className="flex w-full justify-between items-center gap-3">
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
-              <div className="flex items-center gap-1.5">
-                <CalendarIcon className="w-4 h-4" />
-                <span>Created on: {formatDate(claim.created_date)}</span>
-              </div>
-              {claim.dispatched_at && (
-                <div className="flex items-center gap-1.5">
-                  <SendIcon className="w-4 h-4" />
-                  <span>Submitted on: {formatDate(claim.dispatched_at)}</span>
-                </div>
-              )}
-              {response &&
-                responseStatus.label !== "Pending" &&
-                responseStatus.label !== "Not Submitted" &&
-                responseStatus.label !== "Awaiting Response" &&
-                responseStatus.label !== "Submission Failed" && (
-                  <div className="flex items-center gap-1.5">
-                    <StatusIcon
-                      label={responseStatus.label}
-                      iconColorClass={responseStatus.iconColorClass}
-                    />
-                    <span>
-                      {responseStatus.label} on:{" "}
-                      {formatDate(response.created_date)}
-                    </span>
-                  </div>
-                )}
-            </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              {footerActions}
-              <ClaimNotificationSheet claim={claim} />
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm" className="w-9 p-0">
-                  {isOpen ? (
-                    <ChevronUpIcon className="h-4 w-4" />
-                  ) : (
-                    <ChevronDownIcon className="h-4 w-4" />
-                  )}
-                  <span className="sr-only">Toggle details</span>
-                </Button>
-              </CollapsibleTrigger>
-            </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4 empty:hidden">
+            {footerActions}
           </div>
-        </CardFooter>
+        </CardContent>
       </Collapsible>
     </Card>
   );

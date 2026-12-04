@@ -1,22 +1,30 @@
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import {
   Building2Icon,
   CalendarIcon,
   CheckCircle2Icon,
   ClockIcon,
   HashIcon,
-  Loader2Icon,
+  type LucideIcon,
   MinusIcon,
   ScanLineIcon,
+  SearchXIcon,
   SendIcon,
   ShieldCheckIcon,
   Trash2Icon,
-  UmbrellaIcon,
   UserIcon,
   WalletIcon,
   XCircleIcon,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FC, useEffect, useMemo, useState } from "react";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { FC, type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   PolicyIdentifierTab,
   PolicyLookupTabs,
@@ -28,14 +36,17 @@ import { AbhaNumber } from "@/types/abha_number";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CoverageEligibilityRequest } from "@/types/coverage_eligibility";
+import { EmptyState } from "@/components/ui/empty-state";
 import { InlineLoading } from "@/components/common/loading-spinner";
 import { Patient } from "@/types/patient";
 import { Policy } from "@/types/policy";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { VALIDATION_REUSE_WINDOW_HOURS } from "./constants";
 import { apis } from "@/apis";
 import { buildDemographicChecks } from "@/components/nhcx-encounter-tab/demographics";
 import { deriveValidationOutcome } from "@/components/nhcx-encounter-tab/flow";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { resolvePmjayMemberId } from "@/components/nhcx-encounter-tab/flow-prerequisites";
 import { toast } from "sonner";
 
@@ -324,17 +335,14 @@ export const PolicyVerificationForm: FC<PolicyVerificationFormProps> = ({
   const isVerifying = !!verifyingPolicyKey || isCreating;
 
   const lookupSection = (
-    <div className="space-y-4 min-w-0">
-      <div className="flex items-center gap-2">
-        <UmbrellaIcon className="size-4 shrink-0 text-primary" />
-        <div>
-          <p className="text-sm font-medium">Verify a policy</p>
-          {skipSaveForVerification && (
-            <p className="text-xs text-muted-foreground">
-              Select a policy below to verify instantly with the payer.
-            </p>
-          )}
-        </div>
+    <section className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h3 className="text-base font-semibold">Verify a policy</h3>
+        {skipSaveForVerification && (
+          <p className="text-sm text-muted-foreground">
+            Select a policy below to verify instantly with the payer.
+          </p>
+        )}
       </div>
 
       <PolicyLookupTabs
@@ -355,77 +363,87 @@ export const PolicyVerificationForm: FC<PolicyVerificationFormProps> = ({
         <InlineLoading label="Loading policies…" />
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 min-w-0">
-        {policies?.map((policy, index) => (
-          <SelectablePolicyCard
-            key={`api-${index}`}
-            policy={policy}
-            isSelected={
-              !skipSaveForVerification && selectedPolicy?.sno === policy.sno
-            }
-            isVerifying={
-              verifyingPolicyKey ===
-              `${policy.memberid}:${policy.payerid}:${policy.productid}`
-            }
-            disabled={isVerifying}
-            instantVerify={skipSaveForVerification}
-            onSelect={() => handlePolicySelect(policy)}
-          />
-        ))}
-      </div>
+      {!!policies?.length && (
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          {policies.map((policy, index) => (
+            <SelectablePolicyCard
+              key={`api-${index}`}
+              policy={policy}
+              isSelected={
+                !skipSaveForVerification && selectedPolicy?.sno === policy.sno
+              }
+              isVerifying={
+                verifyingPolicyKey ===
+                `${policy.memberid}:${policy.payerid}:${policy.productid}`
+              }
+              disabled={isVerifying}
+              instantVerify={skipSaveForVerification}
+              onSelect={() => handlePolicySelect(policy)}
+            />
+          ))}
+        </div>
+      )}
 
       {!isPoliciesLoading && policiesError && (
-        <p className="text-sm text-red-600">
-          {policiesError.message || "Failed to fetch policies"}
-        </p>
+        <Alert variant="destructive">
+          <XCircleIcon aria-hidden="true" />
+          <AlertDescription>
+            {policiesError.message || "Failed to fetch policies"}
+          </AlertDescription>
+        </Alert>
       )}
 
       {!isPoliciesLoading &&
         !policiesError &&
         !!searchParams &&
         policies?.length === 0 && (
-          <p className="text-sm text-muted-foreground">No policies found</p>
+          <EmptyState
+            icon={<SearchXIcon className="size-6 text-primary" />}
+            title="No policies found"
+          />
         )}
 
       {activeTab === "memberId" &&
         !isPoliciesLoading &&
         !!searchParams &&
         (!!policiesError || policies?.length === 0) && (
-          <div className="flex flex-col gap-2 rounded-md border border-dashed bg-muted/30 p-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
+          <Alert>
+            <AlertDescription>
               Can't find the policy with this member ID?
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleTabChange("manual")}
-            >
-              Search manually with a payer
-            </Button>
-          </div>
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleTabChange("manual")}
+              >
+                Search manually with a payer
+              </Button>
+            </AlertAction>
+          </Alert>
         )}
 
       {!skipSaveForVerification && selectedPolicy && (
-        <Button
-          type="button"
-          className="w-full"
-          onClick={handleSave}
-          disabled={isCreating}
-        >
-          {isCreating ? "Saving…" : "Save policy for verification"}
-        </Button>
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            className="w-full sm:w-auto"
+            onClick={handleSave}
+            loading={isCreating}
+          >
+            {isCreating ? "Saving…" : "Save policy for verification"}
+          </Button>
+        </div>
       )}
-    </div>
+    </section>
   );
 
   const historySection =
     pastVerifications.length > 0 ? (
-      <div className="space-y-3 min-w-0">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-            Previous verifications
-          </p>
+      <section className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h3 className="text-base font-semibold">Previous verifications</h3>
           <p className="text-xs text-muted-foreground">
             Showing latest per policy
           </p>
@@ -440,7 +458,7 @@ export const PolicyVerificationForm: FC<PolicyVerificationFormProps> = ({
             skipSaveForVerification={skipSaveForVerification}
           />
         ))}
-      </div>
+      </section>
     ) : null;
 
   const discoveryList = useMemo(
@@ -490,11 +508,9 @@ export const PolicyVerificationForm: FC<PolicyVerificationFormProps> = ({
   }, [discoveryList]);
 
   const discoverySection = activeDiscoveryId ? (
-    <div className="space-y-3 min-w-0">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          Discovered policies
-        </p>
+    <section className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="text-base font-semibold">Discovered policies</h3>
         {skipSaveForVerification && discoveredPolicies.length > 0 && (
           <p className="text-xs text-muted-foreground">
             Select a policy to verify
@@ -509,18 +525,22 @@ export const PolicyVerificationForm: FC<PolicyVerificationFormProps> = ({
       {!isDiscoveryAwaiting &&
         discoveredPolicies.length === 0 &&
         (discoveryError ? (
-          <p className="text-sm text-red-600">
-            {discoveryError.dispatch_error ||
-              "The payer could not process the discovery request."}
-          </p>
+          <Alert variant="destructive">
+            <XCircleIcon aria-hidden="true" />
+            <AlertDescription>
+              {discoveryError.dispatch_error ||
+                "The payer could not process the discovery request."}
+            </AlertDescription>
+          </Alert>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            No policies were discovered.
-          </p>
+          <EmptyState
+            icon={<SearchXIcon className="size-6 text-primary" />}
+            title="No policies were discovered."
+          />
         ))}
 
       {discoveredPolicies.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2 min-w-0">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           {discoveredPolicies.map((policy) => (
             <SelectablePolicyCard
               key={policy.sno}
@@ -539,21 +559,21 @@ export const PolicyVerificationForm: FC<PolicyVerificationFormProps> = ({
           ))}
         </div>
       )}
-    </div>
+    </section>
   ) : null;
 
   const body = (
-    <div className="space-y-6 min-w-0">
+    <div className="flex min-w-0 flex-col gap-6">
       {lookupSection}
       {discoverySection && (
         <>
-          <div className="border-t" />
+          <Separator />
           {discoverySection}
         </>
       )}
       {historySection && (
         <>
-          <div className="border-t" />
+          <Separator />
           {historySection}
         </>
       )}
@@ -566,13 +586,10 @@ export const PolicyVerificationForm: FC<PolicyVerificationFormProps> = ({
 
   return (
     <Card className={className}>
-      <CardHeader className="p-3 bg-gray-50">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <ShieldCheckIcon className="size-5 text-primary" />
-          Policy Verification
-        </CardTitle>
+      <CardHeader>
+        <CardTitle>Policy Verification</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4 p-3">{body}</CardContent>
+      <CardContent>{body}</CardContent>
     </Card>
   );
 };
@@ -656,58 +673,46 @@ const SavedVerificationCard: FC<SavedVerificationCardProps> = ({
       : [];
 
   return (
-    <div
-      className={`rounded-md border bg-card overflow-hidden min-w-0 ${
-        stale ? "opacity-60 bg-muted/30 border-dashed" : ""
-      }`}
+    <Card
+      size="sm"
+      className={cn("min-w-0", stale && "border-dashed bg-muted/50")}
     >
-      <div className="flex items-start justify-between gap-2 border-b px-3 py-2">
-        <div className="min-w-0 space-y-1">
-          <span className="flex items-center gap-2 text-sm font-medium">
-            <ShieldCheckIcon
-              className={`size-4 shrink-0 ${stale ? "text-muted-foreground" : "text-primary"}`}
-            />
-            <span className="truncate">{policyName}</span>
-          </span>
-          {!isDraft && (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <ClockIcon className="size-3 shrink-0" />
-              {awaiting ? "Submitted" : "Verified"} {verifiedAtLabel}
-            </span>
-          )}
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {stale && (
-            <Badge variant="secondary" className="text-xs bg-muted text-muted-foreground">
-              Outdated
-            </Badge>
-          )}
+      <CardHeader className="gap-x-3">
+        <CardTitle className="flex min-w-0 items-center gap-2">
+          <ShieldCheckIcon
+            className={cn(
+              "size-4 shrink-0",
+              stale ? "text-muted-foreground" : "text-primary",
+            )}
+            aria-hidden="true"
+          />
+          <span className="truncate">{policyName}</span>
+        </CardTitle>
+        {!isDraft && (
+          <CardDescription className="flex items-center gap-1.5 text-xs">
+            <ClockIcon className="size-3 shrink-0" aria-hidden="true" />
+            {awaiting ? "Submitted" : "Verified"} {verifiedAtLabel}
+          </CardDescription>
+        )}
+        <CardAction className="flex flex-col items-end gap-1">
+          {stale && <Badge variant="secondary">Outdated</Badge>}
           {isDraft ? (
-            <Badge variant="secondary" className="text-xs">
-              Not submitted
-            </Badge>
+            <Badge variant="secondary">Not submitted</Badge>
           ) : awaiting ? (
-            <Badge variant="secondary" className="text-xs">
-              Awaiting response
-            </Badge>
+            <Badge variant="amber">Awaiting response</Badge>
           ) : (
             <Badge
-              variant="secondary"
-              className={`text-xs ${
-                stale
-                  ? "bg-muted text-muted-foreground"
-                  : outcome.kind === "ok"
-                    ? "bg-green-100 text-green-700"
-                    : "bg-amber-100 text-amber-700"
-              }`}
+              variant={
+                stale ? "secondary" : outcome.kind === "ok" ? "green" : "amber"
+              }
             >
               {outcome.kind === "ok" ? "Verified" : "Attention"}
             </Badge>
           )}
-        </div>
-      </div>
+        </CardAction>
+      </CardHeader>
 
-      <div className="space-y-3 p-3">
+      <CardContent className="flex flex-col gap-3 empty:hidden">
         {stale && (
           <p className="text-xs text-muted-foreground">
             This result is older than {VALIDATION_REUSE_WINDOW_HOURS} hours and
@@ -721,97 +726,108 @@ const SavedVerificationCard: FC<SavedVerificationCardProps> = ({
               Saved but not yet submitted. Submit to confirm the wallet balance
               and verify the patient's demographic details with the payer.
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
               <Button
                 type="button"
                 size="sm"
-                className="flex-1"
-                onClick={() => submit()}
+                variant="destructive"
+                onClick={() => remove()}
                 disabled={isSubmitting || isRemoving}
+                loading={isRemoving}
               >
-                {isSubmitting ? (
-                  <Loader2Icon className="size-4 animate-spin" />
-                ) : (
-                  <SendIcon className="size-4" />
-                )}
-                {isSubmitting ? "Submitting…" : "Submit & verify"}
+                {!isRemoving && <Trash2Icon aria-hidden="true" />}
+                Remove
               </Button>
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
-                onClick={() => remove()}
+                onClick={() => submit()}
                 disabled={isSubmitting || isRemoving}
+                loading={isSubmitting}
               >
-                {isRemoving ? (
-                  <Loader2Icon className="size-4 animate-spin" />
-                ) : (
-                  <Trash2Icon className="size-4" />
-                )}
-                Remove
+                {!isSubmitting && <SendIcon aria-hidden="true" />}
+                {isSubmitting ? "Submitting…" : "Submit & verify"}
               </Button>
             </div>
           </>
         )}
 
         {!isDraft && awaiting && (
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" />
+          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+            <Spinner className="shrink-0" />
             Waiting for the payer to confirm policy status, wallet balance and
             patient details.
           </p>
         )}
 
         {!isDraft && !awaiting && outcome.kind === "error" && (
-          <p className="flex items-center gap-2 text-xs text-red-600">
-            <XCircleIcon className="size-4" />
-            {request.dispatch_error ||
-              "The payer could not process this request. Try verifying again above."}
-          </p>
+          <Alert variant="destructive">
+            <XCircleIcon aria-hidden="true" />
+            <AlertDescription>
+              {request.dispatch_error ||
+                "The payer could not process this request. Try verifying again above."}
+            </AlertDescription>
+          </Alert>
         )}
 
         {!isDraft && !awaiting && primary && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2">
-              <span className="flex items-center gap-2 text-sm">
-                <WalletIcon className="size-4 text-primary" />
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2">
+              <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                <WalletIcon className="size-4 shrink-0" aria-hidden="true" />
                 Wallet balance
               </span>
-              <span className="text-sm font-semibold">
+              <span className="text-sm font-semibold tabular-nums">
                 {balance !== null ? formatCurrency(balance) : "Not provided"}
               </span>
             </div>
 
             {primary.inforce === false && (
-              <p className="flex items-center gap-2 text-xs text-red-600">
-                <XCircleIcon className="size-4" />
-                Policy is not active for this patient.
-              </p>
+              <Alert variant="destructive">
+                <XCircleIcon aria-hidden="true" />
+                <AlertDescription>
+                  Policy is not active for this patient.
+                </AlertDescription>
+              </Alert>
             )}
 
             {demographicChecks.length > 0 && (
-              <div className="space-y-1">
-                <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                  <UserIcon className="size-3.5" />
+              <div className="flex flex-col gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <UserIcon className="size-3.5 shrink-0" aria-hidden="true" />
                   Demographic check
                 </p>
-                <div className="divide-y rounded-md border text-sm">
+                <div className="divide-y divide-border rounded-md border text-sm">
                   {demographicChecks.map((check) => (
                     <div
                       key={check.label}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5"
+                      className="flex items-center justify-between gap-3 px-3 py-2"
                     >
-                      <span className="text-muted-foreground">
+                      <span className="shrink-0 text-muted-foreground">
                         {check.label}
                       </span>
-                      <span className="flex items-center gap-2">
-                        <span className="font-medium">{check.received}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="text-right font-medium wrap-anywhere">
+                          {check.received}
+                        </span>
                         {check.status === "match" ? (
-                          <CheckCircle2Icon className="size-4 text-green-600" />
+                          <CheckCircle2Icon
+                            className="size-4 shrink-0 text-green-600"
+                            role="img"
+                            aria-label="Match"
+                          />
                         ) : check.status === "mismatch" ? (
-                          <XCircleIcon className="size-4 text-red-600" />
+                          <XCircleIcon
+                            className="size-4 shrink-0 text-destructive"
+                            role="img"
+                            aria-label="Mismatch"
+                          />
                         ) : (
-                          <MinusIcon className="size-4 text-muted-foreground" />
+                          <MinusIcon
+                            className="size-4 shrink-0 text-muted-foreground"
+                            role="img"
+                            aria-label="Unknown"
+                          />
                         )}
                       </span>
                     </div>
@@ -821,8 +837,8 @@ const SavedVerificationCard: FC<SavedVerificationCardProps> = ({
             )}
           </div>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 };
 
@@ -835,6 +851,29 @@ type SelectablePolicyCardProps = {
   onSelect: () => void;
 };
 
+const PolicyDetail = ({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: ReactNode;
+}) => (
+  <span className="flex min-w-0 items-center gap-2">
+    <Icon
+      className="size-4 shrink-0 text-muted-foreground"
+      aria-hidden="true"
+    />
+    <span className="flex min-w-0 flex-col">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-sm font-medium wrap-anywhere">{value}</span>
+    </span>
+  </span>
+);
+
+// The whole card is the control, so it is a `button`; its content is phrasing
+// content (`span`s) only.
 const SelectablePolicyCard = ({
   policy,
   isSelected,
@@ -842,84 +881,75 @@ const SelectablePolicyCard = ({
   disabled = false,
   instantVerify = false,
   onSelect,
-}: SelectablePolicyCardProps) => (
-  <Card
-    className={`min-w-0 cursor-pointer transition-all duration-200 ${
-      disabled && !isVerifying ? "opacity-60 pointer-events-none" : ""
-    } ${
-      instantVerify
-        ? "hover:shadow-md hover:ring-1 hover:ring-primary/40"
-        : "hover:bg-muted/50 hover:shadow-md"
-    } ${
-      isSelected ? "ring-2 ring-primary bg-primary/5" : ""
-    } ${isVerifying ? "ring-2 ring-primary/50 bg-primary/5" : ""}`}
-    onClick={disabled && !isVerifying ? undefined : onSelect}
-  >
-    <CardHeader className="pb-2">
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <CardTitle className="text-base truncate">
-          {policy.productname}
-        </CardTitle>
-        {isVerifying ? (
-          <Loader2Icon className="size-4 shrink-0 animate-spin text-primary" />
-        ) : isSelected ? (
-          <CheckCircle2Icon className="size-4 shrink-0 text-primary" />
-        ) : instantVerify ? (
-          <ShieldCheckIcon className="size-4 shrink-0 text-muted-foreground" />
-        ) : null}
-      </div>
-      {instantVerify && !isVerifying && (
-        <p className="text-xs text-muted-foreground">Tap to verify</p>
+}: SelectablePolicyCardProps) => {
+  const policyPeriod = formatPolicyPeriod(policy.policy_period);
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={disabled && !isVerifying}
+      aria-pressed={instantVerify ? undefined : isSelected}
+      aria-busy={isVerifying || undefined}
+      className={cn(
+        "flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 text-left text-sm shadow-xs outline-none transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+        isSelected && "border-primary bg-primary/10 hover:bg-primary/10",
+        isVerifying && "border-primary/30 bg-primary/10 hover:bg-primary/10",
       )}
-    </CardHeader>
-    <CardContent>
-      <div className="grid grid-cols-2 gap-3 text-sm min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <HashIcon className="size-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0">
-            <p className="text-xs text-gray-500">S.No</p>
-            <p className="font-medium text-muted-foreground truncate">
-              {policy.sno}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 min-w-0">
-          <ScanLineIcon className="size-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0">
-            <p className="text-xs text-gray-500">Product ID</p>
-            <p className="font-medium text-muted-foreground truncate">
-              {policy.productid}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 min-w-0">
-          <UserIcon className="size-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0">
-            <p className="text-xs text-gray-500">Member ID</p>
-            <p className="font-medium text-muted-foreground truncate">
-              {policy.memberid}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 min-w-0">
-          <Building2Icon className="size-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0">
-            <p className="text-xs text-gray-500">Payer ID</p>
-            <p className="font-medium text-muted-foreground truncate">
-              {policy.payerid}
-            </p>
-          </div>
-        </div>
-      </div>
-      {formatPolicyPeriod(policy.policy_period) && (
-        <div className="mt-3 flex items-center gap-2 rounded-md bg-muted/50 px-2.5 py-1.5 text-xs">
-          <CalendarIcon className="size-3.5 shrink-0 text-primary" />
-          <span className="text-gray-500">Valid</span>
-          <span className="font-medium text-muted-foreground truncate">
-            {formatPolicyPeriod(policy.policy_period)}
+    >
+      <span className="flex min-w-0 items-start justify-between gap-2">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-sm font-semibold">
+            {policy.productname}
           </span>
-        </div>
+          {instantVerify && !isVerifying && (
+            <span className="text-xs text-muted-foreground">Tap to verify</span>
+          )}
+        </span>
+        {isVerifying ? (
+          <Spinner className="mt-0.5 shrink-0 text-primary" />
+        ) : isSelected ? (
+          <CheckCircle2Icon
+            className="mt-0.5 size-4 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+        ) : instantVerify ? (
+          <ShieldCheckIcon
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        ) : null}
+      </span>
+
+      <span className="grid min-w-0 grid-cols-2 gap-3">
+        <PolicyDetail icon={HashIcon} label="S.No" value={policy.sno} />
+        <PolicyDetail
+          icon={ScanLineIcon}
+          label="Product ID"
+          value={policy.productid}
+        />
+        <PolicyDetail
+          icon={UserIcon}
+          label="Member ID"
+          value={policy.memberid}
+        />
+        <PolicyDetail
+          icon={Building2Icon}
+          label="Payer ID"
+          value={policy.payerid}
+        />
+      </span>
+
+      {policyPeriod && (
+        <span className="flex min-w-0 items-center gap-2 border-t pt-3 text-xs">
+          <CalendarIcon
+            className="size-3.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span className="text-muted-foreground">Valid</span>
+          <span className="truncate font-medium">{policyPeriod}</span>
+        </span>
       )}
-    </CardContent>
-  </Card>
-);
+    </button>
+  );
+};

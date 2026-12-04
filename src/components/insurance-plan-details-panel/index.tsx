@@ -1,27 +1,36 @@
 import {
-  AlertCircle,
-  AlertTriangle,
-  BookOpen,
-  Building,
-  Calendar,
-  CheckCircle,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardList,
-  ExternalLink,
-  FileText,
-  Info,
-  Layers,
-  Loader2,
-  RefreshCw,
-  Search,
-  Shield,
-  Star,
-  Tag,
-  XCircle,
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import {
+  BookOpenIcon,
+  BuildingIcon,
+  CalendarIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  InfoIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  ShieldIcon,
+  StarIcon,
+  TagIcon,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Collapsible,
   CollapsibleContent,
@@ -33,7 +42,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FC, useState } from "react";
+import { FC, ReactNode, useState } from "react";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import {
   InsurancePlan,
   InsurancePlanBenefit,
@@ -47,12 +61,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { APIError } from "@/apis/request";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Policy } from "@/types/policy";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { apis } from "@/apis";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useGlobalStore } from "@/hooks/use-global-store";
 
@@ -61,24 +77,23 @@ const PAGE_SIZE = 10;
 const formatCurrency = (amount: string, unit = "INR") =>
   `${unit} ${parseFloat(amount).toLocaleString("en-IN")}`;
 
-const StatusBadge: FC<{ status: string }> = ({ status }) => {
-  const variants: Record<string, string> = {
-    active: "bg-green-100 text-green-700 border-green-200",
-    draft: "bg-yellow-100 text-yellow-700 border-yellow-200",
-    retired: "bg-gray-100 text-gray-600 border-gray-200",
-    unknown: "bg-gray-100 text-gray-500 border-gray-200",
-  };
-  return (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${
-        variants[status] ?? variants.unknown
-      }`}
-    >
-      {status === "active" && <CheckCircle className="h-3 w-3" />}
-      {status}
-    </span>
-  );
+const STATUS_BADGE_VARIANTS: Record<string, BadgeVariant> = {
+  active: "green",
+  draft: "secondary",
+  retired: "secondary",
+  unknown: "secondary",
 };
+
+const StatusBadge: FC<{ status: string }> = ({ status }) => (
+  <Badge
+    variant={STATUS_BADGE_VARIANTS[status] ?? STATUS_BADGE_VARIANTS.unknown}
+    size="sm"
+    className="capitalize"
+  >
+    {status === "active" && <CircleCheckIcon aria-hidden="true" />}
+    {status}
+  </Badge>
+);
 
 interface PlanHeaderProps {
   plan: InsurancePlan;
@@ -93,46 +108,36 @@ const PlanHeader: FC<PlanHeaderProps> = ({
   onRefresh,
   isRefreshing,
 }) => (
-  <div className="bg-gradient-to-r from-primary/5 to-transparent rounded-lg border border-primary/10 p-4 space-y-3">
+  <div className="flex flex-col gap-3">
     <div className="flex items-start justify-between gap-3">
-      <div className="flex items-start gap-3 min-w-0">
-        <div className="p-2 bg-primary/10 rounded-lg shrink-0">
-          <Shield className="h-4 w-4 text-primary" />
-        </div>
-        <div className="min-w-0">
-          <h3 className="font-semibold text-sm text-foreground truncate">
-            {plan.name}
-          </h3>
-          <p className="text-xs text-muted-foreground truncate">
-            {policy.productname}
-          </p>
-          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-            <StatusBadge status={plan.status} />
-            <Badge variant="outline" className="text-xs">
-              {plan.identifier_value}
-            </Badge>
-          </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="truncate text-sm font-semibold">{plan.name}</h3>
+        <p className="truncate text-xs text-muted-foreground">
+          {policy.productname}
+        </p>
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <StatusBadge status={plan.status} />
+          <Badge variant="outline" size="sm" className="font-mono">
+            {plan.identifier_value}
+          </Badge>
         </div>
       </div>
       <Button
         variant="outline"
-        size="sm"
+        size="icon-sm"
         onClick={onRefresh}
-        disabled={isRefreshing}
-        className="h-8 px-2.5 shrink-0"
+        loading={isRefreshing}
+        className="shrink-0"
+        aria-label="Request Details"
       >
-        {isRefreshing ? (
-          <Loader2 className="h-3 w-3 animate-spin" />
-        ) : (
-          <RefreshCw className="h-3 w-3" />
-        )}
+        {!isRefreshing && <RefreshCwIcon aria-hidden="true" />}
       </Button>
     </div>
 
-    <div className="grid grid-cols-2 gap-2 text-xs">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {plan.period_start && (
-        <div className="flex items-center gap-1.5 text-muted-foreground">
-          <Calendar className="h-3 w-3 shrink-0" />
+        <div className="flex items-center gap-1.5">
+          <CalendarIcon className="size-3.5 shrink-0" aria-hidden="true" />
           <span>
             {new Date(plan.period_start).toLocaleDateString()} –{" "}
             {plan.period_end
@@ -142,27 +147,25 @@ const PlanHeader: FC<PlanHeaderProps> = ({
         </div>
       )}
       {plan.owned_by_name && (
-        <div className="flex items-center gap-1.5 text-muted-foreground">
-          <Building className="h-3 w-3 shrink-0" />
+        <div className="flex min-w-0 items-center gap-1.5">
+          <BuildingIcon className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{plan.owned_by_name}</span>
         </div>
       )}
     </div>
 
-    <div className="grid grid-cols-4 gap-2">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4">
       {[
-        { label: "Plans", value: plan.n_plans, icon: Layers },
-        { label: "Coverages", value: plan.n_coverages, icon: Shield },
-        { label: "Benefits", value: plan.n_benefits, icon: ClipboardList },
-        { label: "Forms", value: plan.n_questionnaires, icon: FileText },
-      ].map(({ label, value, icon: Icon }) => (
-        <div
-          key={label}
-          className="bg-background/70 rounded-md p-2 text-center border border-border/50"
-        >
-          <Icon className="h-3 w-3 mx-auto mb-0.5 text-primary" />
-          <div className="font-semibold text-sm">{value.toLocaleString()}</div>
+        { label: "Plans", value: plan.n_plans },
+        { label: "Coverages", value: plan.n_coverages },
+        { label: "Benefits", value: plan.n_benefits },
+        { label: "Forms", value: plan.n_questionnaires },
+      ].map(({ label, value }) => (
+        <div key={label} className="rounded-md bg-muted p-2 text-center">
           <div className="text-xs text-muted-foreground">{label}</div>
+          <div className="text-sm font-semibold tabular-nums">
+            {value.toLocaleString()}
+          </div>
         </div>
       ))}
     </div>
@@ -189,7 +192,7 @@ const PlanTierPicker: FC<PlanTierPickerProps> = ({
   if (isLoading)
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Loader2 className="h-3 w-3 animate-spin" />
+        <Spinner className="size-3.5" />
         Loading plan tiers…
       </div>
     );
@@ -197,19 +200,15 @@ const PlanTierPicker: FC<PlanTierPickerProps> = ({
   if (!tiers || tiers.length <= 1) return null;
 
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-        <Layers className="h-3 w-3" />
-        Plan Tier
-      </p>
+    <div className="flex flex-col gap-2">
+      <p className="text-xs font-medium text-muted-foreground">Plan Tier</p>
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
+          type="button"
+          size="xs"
+          variant={selectedTierId === null ? "primary" : "outline"}
+          aria-pressed={selectedTierId === null}
           onClick={() => onSelect(null)}
-          className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-            selectedTierId === null
-              ? "bg-primary text-primary-foreground border-primary"
-              : "border-border hover:border-primary/50 hover:bg-muted/50"
-          }`}
         >
           All (
           {tiers.reduce(
@@ -217,19 +216,18 @@ const PlanTierPicker: FC<PlanTierPickerProps> = ({
             0
           )}
           )
-        </button>
+        </Button>
         {tiers.map((tier: InsurancePlanTier) => (
-          <button
+          <Button
             key={tier.id}
+            type="button"
+            size="xs"
+            variant={selectedTierId === tier.id ? "primary" : "outline"}
+            aria-pressed={selectedTierId === tier.id}
             onClick={() => onSelect(tier.id)}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-              selectedTierId === tier.id
-                ? "bg-primary text-primary-foreground border-primary"
-                : "border-border hover:border-primary/50 hover:bg-muted/50"
-            }`}
           >
             {tier.type_display} ({tier.n_benefits.toLocaleString()})
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -242,78 +240,77 @@ interface BenefitListItemProps {
 }
 
 const BenefitListItem: FC<BenefitListItemProps> = ({ benefit, onClick }) => (
-  <button
+  <Button
+    type="button"
+    variant="ghost"
     onClick={onClick}
-    className="w-full text-left p-3 rounded-lg border border-border/60 hover:border-primary/40 hover:bg-primary/5 transition-colors group"
+    className="h-auto w-full flex-col items-stretch gap-1.5 px-3 py-2 text-left font-normal tracking-normal whitespace-normal"
   >
-    <div className="flex items-start justify-between gap-2">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-sm font-medium group-hover:text-primary transition-colors truncate">
+    <span className="flex items-start justify-between gap-2">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="min-w-0 text-sm font-medium wrap-anywhere">
             {benefit.type_display}
           </span>
           {benefit.is_day_care && (
-            <Badge variant="outline" className="text-xs shrink-0">
+            <Badge variant="secondary" size="sm">
               Day care
             </Badge>
           )}
           {benefit.authorization_required && (
-            <Badge
-              variant="outline"
-              className="text-xs shrink-0 border-amber-200 text-amber-700"
-            >
+            <Badge variant="amber" size="sm">
               Auth required
             </Badge>
           )}
-        </div>
-        <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2 flex-wrap">
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span className="font-mono">{benefit.type_code}</span>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <span>{benefit.coverage_type_display}</span>
           {benefit.procedure_type && (
             <>
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span>{benefit.procedure_type}</span>
             </>
           )}
-        </div>
-      </div>
-      <div className="text-right shrink-0">
-        <div className="text-sm font-semibold">
+        </span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end">
+        <span className="text-sm font-semibold tabular-nums">
           {formatCurrency(benefit.max_cost)}
-        </div>
+        </span>
         {benefit.min_cost !== benefit.max_cost && (
-          <div className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground tabular-nums">
             from {formatCurrency(benefit.min_cost)}
-          </div>
+          </span>
         )}
-      </div>
-    </div>
+      </span>
+    </span>
     {(benefit.has_questionnaire ||
       benefit.requires_supporting_info ||
       benefit.has_stratification_qualifier) && (
-      <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {benefit.requires_supporting_info && (
-          <span className="inline-flex items-center gap-1 text-xs text-blue-600">
-            <FileText className="h-3 w-3" />
+          <span className="inline-flex items-center gap-1">
+            <FileTextIcon className="size-3.5" aria-hidden="true" />
             {benefit.supporting_info_count} docs
           </span>
         )}
         {benefit.has_questionnaire && (
-          <span className="inline-flex items-center gap-1 text-xs text-purple-600">
-            <BookOpen className="h-3 w-3" />
+          <span className="inline-flex items-center gap-1">
+            <BookOpenIcon className="size-3.5" aria-hidden="true" />
             Forms
           </span>
         )}
         {benefit.has_stratification_qualifier && (
-          <span className="inline-flex items-center gap-1 text-xs text-teal-600">
-            <Tag className="h-3 w-3" />
+          <span className="inline-flex items-center gap-1">
+            <TagIcon className="size-3.5" aria-hidden="true" />
             Tiered pricing
           </span>
         )}
-      </div>
+      </span>
     )}
-  </button>
+  </Button>
 );
 
 interface BenefitDetailDialogProps {
@@ -333,55 +330,64 @@ const SISRRow: FC<{ sisr: InsurancePlanSupportingInfoRequirement }> = ({
 
   if (sisr.questionnaire) {
     return (
-      <div className="flex items-center justify-between p-2 rounded border border-purple-100 bg-purple-50/50">
-        <div className="flex items-center gap-2">
-          <BookOpen className="h-3 w-3 text-purple-600 shrink-0" />
-          <span className="text-xs font-medium">
+      <li className="flex items-center justify-between gap-3 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <BookOpenIcon
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 text-sm font-medium wrap-anywhere">
             {sisr.questionnaire.title}
           </span>
         </div>
-        <Badge
-          variant="outline"
-          className="text-xs border-purple-200 text-purple-700"
-        >
+        <Badge variant="purple" size="sm">
           Form
         </Badge>
-      </div>
+      </li>
     );
   }
 
   if (sisr.documentation_url) {
     return (
-      <a
-        href={sisr.documentation_url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center justify-between p-2 rounded border border-blue-100 bg-blue-50/50 hover:bg-blue-50 transition-colors"
-      >
-        <div className="flex items-center gap-2">
-          <ExternalLink className="h-3 w-3 text-blue-600 shrink-0" />
-          <span className="text-xs font-medium">{label}</span>
-        </div>
-        <Badge
-          variant="outline"
-          className="text-xs border-blue-200 text-blue-700"
+      <li>
+        <a
+          href={sisr.documentation_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-between gap-3 px-3 py-2"
         >
-          External
-        </Badge>
-      </a>
+          <span className="flex min-w-0 items-center gap-2">
+            <ExternalLinkIcon
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 text-sm font-medium underline underline-offset-4 wrap-anywhere">
+              {label}
+            </span>
+          </span>
+          <Badge variant="blue" size="sm">
+            External
+          </Badge>
+        </a>
+      </li>
     );
   }
 
   return (
-    <div className="flex items-center justify-between p-2 rounded border border-border/60 bg-muted/30">
-      <div className="flex items-center gap-2">
-        <FileText className="h-3 w-3 text-muted-foreground shrink-0" />
-        <span className="text-xs">Mandatory document: {label}</span>
+    <li className="flex items-center justify-between gap-3 px-3 py-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <FileTextIcon
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <span className="min-w-0 text-sm wrap-anywhere">
+          Mandatory document: {label}
+        </span>
       </div>
-      <Badge variant="outline" className="text-xs">
+      <Badge variant="destructive" size="sm">
         Required
       </Badge>
-    </div>
+    </li>
   );
 };
 
@@ -411,21 +417,21 @@ const ConditionSummary: FC<{ condition: InsurancePlanBenefitCondition }> = ({
   ].filter(Boolean);
 
   return (
-    <div className="p-3 rounded-lg border border-border/60 bg-muted/20 space-y-2">
+    <div className="flex flex-col gap-2 rounded-md border bg-muted/50 p-3">
       {condition.procedure_type && (
-        <div className="text-xs">
+        <div className="text-sm">
           <span className="text-muted-foreground">Procedure type: </span>
           <span className="font-medium">{condition.procedure_type}</span>
         </div>
       )}
       {condition.quantity_allowed > 0 && (
-        <div className="text-xs">
+        <div className="text-sm">
           <span className="text-muted-foreground">Quantity allowed: </span>
           <span className="font-medium">{condition.quantity_allowed}</span>
         </div>
       )}
       {condition.discharge_stages_lama_dama_procedure && (
-        <div className="text-xs">
+        <div className="text-sm">
           <span className="text-muted-foreground">LAMA/DAMA stage: </span>
           <span className="font-medium">
             {condition.discharge_stages_lama_dama_procedure}
@@ -433,11 +439,11 @@ const ConditionSummary: FC<{ condition: InsurancePlanBenefitCondition }> = ({
         </div>
       )}
       {condition.parent_procedures?.length > 0 && (
-        <div className="text-xs">
+        <div className="text-sm">
           <span className="text-muted-foreground">
             Parent procedures ({condition.parent_procedures.length}):{" "}
           </span>
-          <span className="font-medium break-words">
+          <span className="font-medium wrap-anywhere">
             {visibleParents.join(", ")}
             {canToggleParents && !parentsExpanded && "…"}
           </span>
@@ -446,7 +452,7 @@ const ConditionSummary: FC<{ condition: InsurancePlanBenefitCondition }> = ({
               type="button"
               variant="link"
               size="sm"
-              className="h-auto p-0 ml-1 text-xs align-baseline"
+              className="ml-1 h-auto p-0 align-baseline"
               onClick={() => setParentsExpanded((prev) => !prev)}
             >
               {parentsExpanded
@@ -457,16 +463,16 @@ const ConditionSummary: FC<{ condition: InsurancePlanBenefitCondition }> = ({
         </div>
       )}
       {flags.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1.5">
           {flags.map((f) => (
-            <Badge key={f?.toString()} variant="outline" className="text-xs">
+            <Badge key={f?.toString()} variant="secondary" size="sm">
               {f}
             </Badge>
           ))}
         </div>
       )}
       {condition.description && (
-        <p className="text-xs text-muted-foreground">{condition.description}</p>
+        <p className="text-sm text-muted-foreground">{condition.description}</p>
       )}
     </div>
   );
@@ -475,16 +481,45 @@ const ConditionSummary: FC<{ condition: InsurancePlanBenefitCondition }> = ({
 const ExclusionRow: FC<{ exclusion: InsurancePlanBenefitExclusion }> = ({
   exclusion,
 }) => (
-  <div className="p-3 rounded-lg border border-destructive/20 bg-destructive/5 space-y-1">
-    <div className="text-xs font-medium text-destructive">
+  <div className="flex flex-col gap-1 rounded-md border bg-muted/50 p-3">
+    <div className="text-sm font-medium text-destructive">
       {exclusion.category?.coding?.[0]?.display || exclusion.category_code}
     </div>
     {exclusion.statements.map((s, i) => (
-      <p key={i} className="text-xs text-muted-foreground">
+      <p key={i} className="text-sm text-muted-foreground">
         {s}
       </p>
     ))}
   </div>
+);
+
+const DetailGroup: FC<{
+  title: string;
+  count: number;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}> = ({ title, count, defaultOpen, children }) => (
+  <Collapsible defaultOpen={defaultOpen} className="flex flex-col">
+    <CollapsibleTrigger asChild>
+      <Button
+        type="button"
+        variant="ghost"
+        className="-mx-2 h-auto justify-between px-2 py-1.5"
+      >
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          {title}
+          <Badge variant="secondary" size="sm" counter>
+            {count}
+          </Badge>
+        </span>
+        <ChevronDownIcon
+          className="text-muted-foreground transition-transform group-data-panel-open/button:rotate-180"
+          aria-hidden="true"
+        />
+      </Button>
+    </CollapsibleTrigger>
+    <CollapsibleContent className="pt-2">{children}</CollapsibleContent>
+  </Collapsible>
 );
 
 const BenefitDetailContent: FC<{ detail: InsurancePlanBenefitDetail }> = ({
@@ -496,24 +531,19 @@ const BenefitDetailContent: FC<{ detail: InsurancePlanBenefitDetail }> = ({
   );
 
   return (
-    <div className="space-y-5 text-sm">
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="font-mono">
             {detail.type_code}
           </Badge>
-          <Badge variant="outline">{detail.coverage_type_display}</Badge>
+          <Badge variant="secondary">{detail.coverage_type_display}</Badge>
           {detail.procedure_type && (
-            <Badge variant="outline">{detail.procedure_type}</Badge>
+            <Badge variant="secondary">{detail.procedure_type}</Badge>
           )}
-          {detail.is_day_care && <Badge variant="outline">Day care</Badge>}
+          {detail.is_day_care && <Badge variant="secondary">Day care</Badge>}
           {detail.authorization_required && (
-            <Badge
-              variant="outline"
-              className="border-amber-200 text-amber-700"
-            >
-              Auth required
-            </Badge>
+            <Badge variant="amber">Auth required</Badge>
           )}
         </div>
         {detail.specialty_category_display && (
@@ -525,18 +555,15 @@ const BenefitDetailContent: FC<{ detail: InsurancePlanBenefitDetail }> = ({
 
       <Separator />
 
-      <div className="space-y-3">
-        <h4 className="text-sm font-semibold flex items-center gap-2">
-          <Tag className="h-4 w-4 text-primary" />
-          Pricing
-        </h4>
+      <div className="flex flex-col gap-3">
+        <h4 className="text-sm font-semibold">Pricing</h4>
 
         {baseCost && (
-          <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border">
+          <div className="flex items-center justify-between gap-3 rounded-md bg-muted p-3">
             <span className="text-sm text-muted-foreground">
               Base / package rate
             </span>
-            <span className="font-semibold">
+            <span className="text-sm font-semibold tabular-nums">
               {parseFloat(baseCost.value_amount) === 0
                 ? "Fully covered"
                 : formatCurrency(baseCost.value_amount, baseCost.value_unit)}
@@ -545,49 +572,53 @@ const BenefitDetailContent: FC<{ detail: InsurancePlanBenefitDetail }> = ({
         )}
 
         {stratCosts.length > 0 && (
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <p className="text-xs font-medium text-muted-foreground">
               Ward-tier pricing
             </p>
-            {stratCosts.map((cost) =>
-              cost.qualifiers.map((q) => (
-                <div
-                  key={q.id}
-                  className="flex items-center justify-between p-2.5 rounded-lg border border-teal-100 bg-teal-50/40"
-                >
-                  <div>
-                    <div className="text-xs font-medium">
-                      {q.qualifier?.coding?.[0]?.display || q.qualifier_code}
+            <ul className="divide-y divide-border rounded-md border empty:hidden">
+              {stratCosts.map((cost) =>
+                cost.qualifiers.map((q) => (
+                  <li
+                    key={q.id}
+                    className="flex items-center justify-between gap-3 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium">
+                        {q.qualifier?.coding?.[0]?.display || q.qualifier_code}
+                      </div>
+                      <div className="text-xs text-muted-foreground capitalize">
+                        {q.qualifier_type}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground capitalize">
-                      {q.qualifier_type}
-                    </div>
-                  </div>
-                  <span className="font-semibold text-sm">
-                    {formatCurrency(cost.value_amount, cost.value_unit)}
-                  </span>
-                </div>
-              ))
-            )}
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                      {formatCurrency(cost.value_amount, cost.value_unit)}
+                    </span>
+                  </li>
+                ))
+              )}
+            </ul>
           </div>
         )}
 
         {detail.limits.length > 0 && (
-          <div className="space-y-1">
+          <div className="flex flex-col gap-2">
             <p className="text-xs font-medium text-muted-foreground">Limits</p>
-            {detail.limits.map((limit) => (
-              <div
-                key={limit.id}
-                className="flex items-center justify-between p-2.5 rounded-lg border bg-background"
-              >
-                <span className="text-xs text-muted-foreground">
-                  {limit.code?.coding?.[0]?.display || "Maximum payout"}
-                </span>
-                <span className="font-semibold text-sm">
-                  {formatCurrency(limit.value_amount, limit.value_unit)}
-                </span>
-              </div>
-            ))}
+            <ul className="divide-y divide-border rounded-md border">
+              {detail.limits.map((limit) => (
+                <li
+                  key={limit.id}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
+                  <span className="text-sm text-muted-foreground">
+                    {limit.code?.coding?.[0]?.display || "Maximum payout"}
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">
+                    {formatCurrency(limit.value_amount, limit.value_unit)}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
@@ -595,94 +626,69 @@ const BenefitDetailContent: FC<{ detail: InsurancePlanBenefitDetail }> = ({
       {detail.supporting_info_requirements.length > 0 && (
         <>
           <Separator />
-          <Collapsible defaultOpen>
-            <CollapsibleTrigger className="flex items-center justify-between w-full group">
-              <h4 className="text-sm font-semibold flex items-center gap-2">
-                <FileText className="h-4 w-4 text-primary" />
-                Supporting Documents
-                <Badge variant="outline" className="text-xs">
-                  {detail.supporting_info_requirements.length}
-                </Badge>
-              </h4>
-              <ChevronDown className="h-4 w-4 text-muted-foreground group-data-[state=open]:rotate-180 transition-transform" />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-2 pt-3">
+          <DetailGroup
+            title="Supporting Documents"
+            count={detail.supporting_info_requirements.length}
+            defaultOpen
+          >
+            <ul className="divide-y divide-border rounded-md border">
               {detail.supporting_info_requirements.map((sisr) => (
                 <SISRRow key={sisr.id} sisr={sisr} />
               ))}
-            </CollapsibleContent>
-          </Collapsible>
+            </ul>
+          </DetailGroup>
         </>
       )}
 
       {detail.conditions.length > 0 && (
         <>
           <Separator />
-          <Collapsible>
-            <CollapsibleTrigger className="flex items-center justify-between w-full group">
-              <h4 className="text-sm font-semibold flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-500" />
-                Conditions
-                <Badge variant="outline" className="text-xs">
-                  {detail.conditions.length}
-                </Badge>
-              </h4>
-              <ChevronDown className="h-4 w-4 text-muted-foreground group-data-[state=open]:rotate-180 transition-transform" />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-2 pt-3">
+          <DetailGroup title="Conditions" count={detail.conditions.length}>
+            <div className="flex flex-col gap-2">
               {detail.conditions.map((c) => (
                 <ConditionSummary key={c.id} condition={c} />
               ))}
-            </CollapsibleContent>
-          </Collapsible>
+            </div>
+          </DetailGroup>
         </>
       )}
 
       {detail.exclusions.length > 0 && (
         <>
           <Separator />
-          <Collapsible>
-            <CollapsibleTrigger className="flex items-center justify-between w-full group">
-              <h4 className="text-sm font-semibold flex items-center gap-2">
-                <XCircle className="h-4 w-4 text-destructive" />
-                Exclusions
-                <Badge variant="outline" className="text-xs">
-                  {detail.exclusions.length}
-                </Badge>
-              </h4>
-              <ChevronDown className="h-4 w-4 text-muted-foreground group-data-[state=open]:rotate-180 transition-transform" />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-2 pt-3">
+          <DetailGroup title="Exclusions" count={detail.exclusions.length}>
+            <div className="flex flex-col gap-2">
               {detail.exclusions.map((e) => (
                 <ExclusionRow key={e.id} exclusion={e} />
               ))}
-            </CollapsibleContent>
-          </Collapsible>
+            </div>
+          </DetailGroup>
         </>
       )}
 
       {detail.questionnaires.length > 0 && (
         <>
           <Separator />
-          <div className="space-y-2">
-            <h4 className="text-sm font-semibold flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-purple-600" />
-              Required Forms
-            </h4>
-            {detail.questionnaires.map((q) => (
-              <div
-                key={q.id}
-                className="flex items-center justify-between p-2.5 rounded-lg border border-purple-100 bg-purple-50/40"
-              >
-                <div>
-                  <div className="text-xs font-medium">{q.title}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {q.fhir_id}
+          <div className="flex flex-col gap-2">
+            <h4 className="text-sm font-semibold">Required Forms</h4>
+            <ul className="divide-y divide-border rounded-md border">
+              {detail.questionnaires.map((q) => (
+                <li
+                  key={q.id}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium wrap-anywhere">
+                      {q.title}
+                    </div>
+                    <div className="text-xs text-muted-foreground wrap-anywhere">
+                      {q.fhir_id}
+                    </div>
                   </div>
-                </div>
-                <StatusBadge status={q.status} />
-              </div>
-            ))}
+                  <StatusBadge status={q.status} />
+                </li>
+              ))}
+            </ul>
           </div>
         </>
       )}
@@ -704,15 +710,15 @@ const BenefitDetailDialog: FC<BenefitDetailDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-base">
+          <DialogTitle className="leading-snug">
             {detail ? detail.type_display : "Loading…"}
           </DialogTitle>
         </DialogHeader>
         {isLoading && (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <Spinner className="size-6 text-primary" />
           </div>
         )}
         {detail && <BenefitDetailContent detail={detail} />}
@@ -772,19 +778,22 @@ const BenefitBrowser: FC<BenefitBrowserProps> = ({ planId, tierId }) => {
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
 
   return (
-    <div className="space-y-3">
-      <div className="relative">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-        <Input
+    <div className="flex flex-col gap-3">
+      <InputGroup>
+        <InputGroupAddon>
+          <SearchIcon aria-hidden="true" />
+        </InputGroupAddon>
+        <InputGroupInput
           value={search}
           onChange={(e) => handleSearch(e.target.value)}
           placeholder="Search procedures…"
-          className="pl-8 h-8 text-sm"
         />
         {isFetching && (
-          <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-muted-foreground" />
+          <InputGroupAddon align="inline-end">
+            <Spinner />
+          </InputGroupAddon>
         )}
-      </div>
+      </InputGroup>
 
       {data && (
         <p className="text-xs text-muted-foreground">
@@ -795,53 +804,51 @@ const BenefitBrowser: FC<BenefitBrowserProps> = ({ planId, tierId }) => {
       )}
 
       {isLoading && !data ? (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-16 rounded-lg bg-muted/50 animate-pulse"
-            />
+            <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
       ) : data?.results?.length === 0 ? (
-        <div className="text-center py-8 text-muted-foreground">
-          <Search className="h-8 w-8 mx-auto mb-2 opacity-30" />
-          <p className="text-sm">No benefits found</p>
-        </div>
+        <EmptyState
+          icon={<SearchIcon className="size-6 text-primary" />}
+          title="No benefits found"
+        />
       ) : (
-        <div className="space-y-1.5">
+        <ul className="divide-y divide-border rounded-md border empty:hidden">
           {data?.results?.map((benefit) => (
-            <BenefitListItem
-              key={benefit.id}
-              benefit={benefit}
-              onClick={() => setSelectedBenefitId(benefit.id)}
-            />
+            <li key={benefit.id}>
+              <BenefitListItem
+                benefit={benefit}
+                onClick={() => setSelectedBenefitId(benefit.id)}
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between gap-2">
           <Button
             variant="outline"
-            size="sm"
+            size="icon-sm"
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             disabled={offset === 0}
-            className="h-7 px-2"
+            aria-label="Previous page"
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
+            <ChevronLeftIcon aria-hidden="true" />
           </Button>
           <span className="text-xs text-muted-foreground">
             Page {currentPage} of {totalPages}
           </span>
           <Button
             variant="outline"
-            size="sm"
+            size="icon-sm"
             onClick={() => setOffset(offset + PAGE_SIZE)}
             disabled={!data?.next}
-            className="h-7 px-2"
+            aria-label="Next page"
           >
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRightIcon aria-hidden="true" />
           </Button>
         </div>
       )}
@@ -903,15 +910,24 @@ const InsurancePlanTabContent: FC<InsurancePlanTabContentProps> = ({
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
-        <div className="h-32 rounded-lg bg-muted/50 animate-pulse" />
-        <div className="h-8 rounded bg-muted/50 animate-pulse" />
-        <div className="space-y-2">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-5 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
+          <div className="flex gap-2">
+            <Skeleton className="h-5 w-16" />
+            <Skeleton className="h-5 w-28" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-14 rounded-lg bg-muted/50 animate-pulse"
-            />
+            <Skeleton key={i} className="h-14 w-full" />
+          ))}
+        </div>
+        <Skeleton className="h-10 w-full" />
+        <div className="flex flex-col gap-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
       </div>
@@ -921,65 +937,45 @@ const InsurancePlanTabContent: FC<InsurancePlanTabContentProps> = ({
   const is404 = error instanceof APIError && error.status === 404;
 
   if (error || !plan) {
+    const unavailable = is404 || !plan;
+
     return (
-      <div className="space-y-4">
-        <div
-          className={`flex items-center justify-between p-4 rounded-lg border ${
-            is404 || !plan
-              ? "border-amber-200 bg-amber-50/50"
-              : "border-destructive/20 bg-destructive/5"
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className={`p-2 rounded-lg ${
-                is404 || !plan ? "bg-amber-100" : "bg-destructive/10"
-              }`}
-            >
-              {is404 || !plan ? (
-                <Info className="h-4 w-4 text-amber-600" />
-              ) : (
-                <AlertCircle className="h-4 w-4 text-destructive" />
-              )}
-            </div>
-            <div>
-              <h3 className="font-semibold text-sm">{policy.productname}</h3>
-              <p className="text-xs text-muted-foreground">
-                {is404 || !plan
-                  ? "Plan details not yet available"
-                  : "Failed to load plan details"}
-              </p>
-            </div>
-          </div>
+      <Alert variant={unavailable ? "warning" : "destructive"}>
+        {unavailable ? (
+          <InfoIcon aria-hidden="true" />
+        ) : (
+          <CircleAlertIcon aria-hidden="true" />
+        )}
+        <AlertTitle>{policy.productname}</AlertTitle>
+        <AlertDescription className="flex flex-col gap-1">
+          <span>
+            {unavailable
+              ? "Plan details not yet available"
+              : "Failed to load plan details"}
+          </span>
+          <span>
+            {unavailable
+              ? "No plan data found for this policy. Request details from the payer."
+              : (error as Error)?.message || "An error occurred"}
+          </span>
+        </AlertDescription>
+        <AlertAction>
           <Button
             variant="outline"
             size="sm"
             onClick={() => refreshMutation.mutate()}
-            disabled={refreshMutation.isPending}
-            className="h-8"
+            loading={refreshMutation.isPending}
           >
-            {refreshMutation.isPending ? (
-              <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3 w-3 mr-1" />
-            )}
+            {!refreshMutation.isPending && <RefreshCwIcon aria-hidden="true" />}
             {refreshMutation.isPending ? "Requesting…" : "Request Details"}
           </Button>
-        </div>
-        <div className="text-center py-6 text-muted-foreground">
-          <Shield className="h-10 w-10 mx-auto mb-3 opacity-20" />
-          <p className="text-sm">
-            {is404 || !plan
-              ? "No plan data found for this policy. Request details from the payer."
-              : (error as Error)?.message || "An error occurred"}
-          </p>
-        </div>
-      </div>
+        </AlertAction>
+      </Alert>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <PlanHeader
         plan={plan}
         policy={policy}
@@ -1022,17 +1018,14 @@ export const InsurancePlanDetailsPanel: FC<InsurancePlanDetailsPanelProps> = ({
   if (selectedInsurances.length === 0) {
     return (
       <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" />
-            Insurance Plan Details
-          </CardTitle>
+        <CardHeader className="p-4">
+          <CardTitle>Insurance Plan Details</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="text-center py-10 text-muted-foreground">
-            <Shield className="h-10 w-10 mx-auto mb-3 opacity-20" />
-            <p className="text-sm">Select an insurance to view plan details</p>
-          </div>
+        <CardContent className="px-4 pb-4">
+          <EmptyState
+            icon={<ShieldIcon className="size-6 text-primary" />}
+            title="Select an insurance to view plan details"
+          />
         </CardContent>
       </Card>
     );
@@ -1040,88 +1033,79 @@ export const InsurancePlanDetailsPanel: FC<InsurancePlanDetailsPanelProps> = ({
 
   return (
     <Card
-      className={
-        collapsed
-          ? "shadow-lg border-0 bg-gradient-to-br from-background to-muted/20"
-          : "shadow-lg border-0 bg-gradient-to-br from-background to-muted/20 flex flex-col max-h-[calc(100vh-3rem)]"
-      }
+      className={cn(!collapsed && "flex max-h-[calc(100vh-3rem)] flex-col")}
     >
-      <CardHeader className="pb-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-primary/10 rounded-lg">
-            <Shield className="h-5 w-5 text-primary" />
-          </div>
-          <div className="flex-1">
-            <CardTitle className="text-base font-semibold">
-              Insurance Plan Details
-            </CardTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {selectedInsurances.length} insurance
-              {selectedInsurances.length !== 1 ? "s" : ""} selected
-            </p>
-          </div>
+      <Collapsible
+        open={!collapsed}
+        onOpenChange={(open) => setCollapsed(!open)}
+        className={cn(!collapsed && "flex min-h-0 flex-1 flex-col")}
+      >
+        <CardHeader className="shrink-0 p-4 pb-3">
+          <CardTitle>Insurance Plan Details</CardTitle>
+          <CardDescription>
+            {selectedInsurances.length} insurance
+            {selectedInsurances.length !== 1 ? "s" : ""} selected
+          </CardDescription>
           {collapsible && (
-            <button
-              type="button"
-              onClick={() => setCollapsed((prev) => !prev)}
-              className="p-1 rounded-md hover:bg-muted transition-colors"
-              aria-label={collapsed ? "Expand panel" : "Minimize panel"}
-              aria-expanded={!collapsed}
-            >
-              <ChevronDown
-                className={`h-4 w-4 text-muted-foreground transition-transform ${
-                  collapsed ? "-rotate-90" : ""
-                }`}
-              />
-            </button>
+            <CardAction>
+              <CollapsibleTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={collapsed ? "Expand panel" : "Minimize panel"}
+                >
+                  <ChevronDownIcon
+                    className={cn(
+                      "text-muted-foreground transition-transform",
+                      collapsed && "-rotate-90"
+                    )}
+                    aria-hidden="true"
+                  />
+                </Button>
+              </CollapsibleTrigger>
+            </CardAction>
           )}
-        </div>
-      </CardHeader>
-      {!collapsed && (
-        <CardContent className="pt-0 flex-1 overflow-y-auto">
-          {selectedInsurances.length === 1 ? (
-            <InsurancePlanTabContent insurance={selectedInsurances[0]} />
-          ) : (
-            <Tabs
-              defaultValue={`${selectedInsurances[0].policy.productid}-${selectedInsurances[0].policy.memberid}`}
-            >
-              <TabsList
-                className="grid w-full h-auto p-1 bg-muted/50 gap-1 mb-4"
-                style={{
-                  gridTemplateColumns: `repeat(${selectedInsurances.length}, 1fr)`,
-                }}
+        </CardHeader>
+        <CollapsibleContent className="flex min-h-0 flex-1 flex-col">
+          <CardContent className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4">
+            {selectedInsurances.length === 1 ? (
+              <InsurancePlanTabContent insurance={selectedInsurances[0]} />
+            ) : (
+              <Tabs
+                defaultValue={`${selectedInsurances[0].policy.productid}-${selectedInsurances[0].policy.memberid}`}
+                className="gap-4"
               >
+                <TabsList className="w-full">
+                  {selectedInsurances.map((ins) => (
+                    <TabsTrigger
+                      key={`${ins.policy.productid}-${ins.policy.memberid}`}
+                      value={`${ins.policy.productid}-${ins.policy.memberid}`}
+                      className="min-w-0"
+                    >
+                      {ins.focal && (
+                        <StarIcon
+                          className="size-3.5 fill-current text-amber-600"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="truncate">{ins.policy.productname}</span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
                 {selectedInsurances.map((ins) => (
-                  <TabsTrigger
+                  <TabsContent
                     key={`${ins.policy.productid}-${ins.policy.memberid}`}
                     value={`${ins.policy.productid}-${ins.policy.memberid}`}
-                    className="text-xs h-auto py-2 px-2 data-[state=active]:bg-background data-[state=active]:shadow-sm"
                   >
-                    <div className="flex flex-col items-center gap-1">
-                      <div className="flex items-center gap-1">
-                        {ins.focal && (
-                          <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
-                        )}
-                        <span className="leading-tight font-medium truncate max-w-[80px]">
-                          {ins.policy.productname}
-                        </span>
-                      </div>
-                    </div>
-                  </TabsTrigger>
+                    <InsurancePlanTabContent insurance={ins} />
+                  </TabsContent>
                 ))}
-              </TabsList>
-              {selectedInsurances.map((ins) => (
-                <TabsContent
-                  key={`${ins.policy.productid}-${ins.policy.memberid}`}
-                  value={`${ins.policy.productid}-${ins.policy.memberid}`}
-                >
-                  <InsurancePlanTabContent insurance={ins} />
-                </TabsContent>
-              ))}
-            </Tabs>
-          )}
-        </CardContent>
-      )}
+              </Tabs>
+            )}
+          </CardContent>
+        </CollapsibleContent>
+      </Collapsible>
     </Card>
   );
 };

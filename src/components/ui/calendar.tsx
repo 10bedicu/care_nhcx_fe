@@ -1,211 +1,570 @@
-import * as React from "react"
+// CareUI calendar styling with CARE's year-grid navigation and date constraints.
+import { differenceInCalendarDays } from "date-fns";
+import { ChevronDownIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import * as React from "react";
+import { useTranslation } from "react-i18next";
 import {
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from "lucide-react"
-import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
+  DateRange,
+  DayPicker,
+  type DayPickerProps,
+  labelNext,
+  labelPrevious,
+  useDayPicker,
+} from "react-day-picker";
 
-import { cn } from "@/lib/utils"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { I18NNAMESPACE } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 
+import { Button, buttonVariants } from "@/components/ui/button";
+
+export type CalendarProps = DayPickerProps & {
+  /**
+   * In the year view, the number of years to display at once.
+   * @default 12
+   */
+  yearRange?: number;
+
+  /**
+   * Wether to show the year switcher in the caption.
+   * @default true
+   */
+  showYearSwitcher?: boolean;
+
+  monthsClassName?: string;
+  monthCaptionClassName?: string;
+  weekdaysClassName?: string;
+  weekdayClassName?: string;
+  monthClassName?: string;
+  captionClassName?: string;
+  captionLabelClassName?: string;
+  buttonNextClassName?: string;
+  buttonPreviousClassName?: string;
+  navClassName?: string;
+  monthGridClassName?: string;
+  weekClassName?: string;
+  dayClassName?: string;
+  dayButtonClassName?: string;
+  rangeStartClassName?: string;
+  rangeEndClassName?: string;
+  selectedClassName?: string;
+  todayClassName?: string;
+  outsideClassName?: string;
+  disabledClassName?: string;
+  rangeMiddleClassName?: string;
+  hiddenClassName?: string;
+};
+
+type NavView = "days" | "years";
+
+/**
+ * A custom calendar component built on top of react-day-picker.
+ * @param props The props for the calendar.
+ * @default yearRange 12
+ * @returns
+ */
 function Calendar({
   className,
-  classNames,
   showOutsideDays = true,
-  captionLayout = "label",
-  buttonVariant = "ghost",
-  formatters,
-  components,
+  showYearSwitcher = true,
+  yearRange = 12,
+  numberOfMonths,
   ...props
-}: React.ComponentProps<typeof DayPicker> & {
-  buttonVariant?: React.ComponentProps<typeof Button>["variant"]
-}) {
-  const defaultClassNames = getDefaultClassNames()
+}: CalendarProps) {
+  const [navView, setNavView] = React.useState<NavView>("days");
+  const [displayYears, setDisplayYears] = React.useState<{
+    from: number;
+    to: number;
+  }>(
+    React.useMemo(() => {
+      const currentYear = new Date().getFullYear();
+      return {
+        from: currentYear - Math.floor(yearRange / 2 - 1),
+        to: currentYear + Math.ceil(yearRange / 2),
+      };
+    }, [yearRange]),
+  );
+
+  const { onPrevClick, onNextClick, startMonth, endMonth, captionLayout } =
+    props;
+
+  const columnsDisplayed = navView === "years" ? 1 : numberOfMonths;
+
+  const _monthsClassName = cn(
+    "relative flex flex-col gap-4 md:flex-row",
+    props.monthsClassName,
+  );
+  const _monthCaptionClassName = cn(
+    "relative mx-10 flex h-(--cell-size) items-center justify-center",
+    props.monthCaptionClassName,
+  );
+  const _weekdaysClassName = cn("flex w-full", props.weekdaysClassName);
+  const _weekdayClassName = cn(
+    "w-(--cell-size) min-w-0 flex-1 text-[0.8rem] font-normal text-muted-foreground",
+    props.weekdayClassName,
+  );
+  const _monthClassName = cn("w-full", props.monthClassName);
+  const _captionLabelClassName = cn(
+    "pointer-events-none flex h-(--cell-size) items-center justify-center gap-1 px-2 text-sm whitespace-nowrap [&>svg]:size-3.5",
+    props.captionLabelClassName,
+  );
+  const buttonNavClassName = buttonVariants({
+    variant: "outline",
+    className:
+      "absolute size-(--cell-size) bg-transparent p-0 opacity-50 hover:opacity-100",
+  });
+  const _buttonNextClassName = cn(
+    buttonNavClassName,
+    "right-0",
+    props.buttonNextClassName,
+  );
+  const _buttonPreviousClassName = cn(
+    buttonNavClassName,
+    "left-0",
+    props.buttonPreviousClassName,
+  );
+  const _navClassName = cn(
+    "pointer-events-none absolute inset-x-0 top-0 flex items-start [&>button]:pointer-events-auto",
+    props.navClassName,
+  );
+  const _monthGridClassName = cn(
+    "mx-auto mt-4 w-full",
+    props.monthGridClassName,
+  );
+  const _weekClassName = cn(
+    "mt-2 flex w-full items-start",
+    props.weekClassName,
+  );
+  // Raise the focused cell: later cells paint over its focus outline otherwise.
+  const _dayClassName = cn(
+    "flex size-(--cell-size) min-w-0 flex-1 items-center justify-center p-0 text-sm has-focus-visible:relative has-focus-visible:z-10",
+    props.dayClassName,
+  );
+  const _dayButtonClassName = cn(
+    buttonVariants({ variant: "ghost" }),
+    "size-(--cell-size) max-w-full rounded-(--cell-radius) p-0 font-normal transition-none no-underline aria-selected:opacity-100",
+    props.dayButtonClassName,
+  );
+  const buttonRangeClassName =
+    "bg-muted [&>button]:bg-primary [&>button]:text-primary-foreground hover:[&>button]:bg-primary hover:[&>button]:text-primary-foreground";
+  const _rangeStartClassName = cn(
+    buttonRangeClassName,
+    "day-range-start rounded-s-md",
+    props.rangeStartClassName,
+  );
+  const _rangeEndClassName = cn(
+    buttonRangeClassName,
+    "day-range-end rounded-e-md",
+    props.rangeEndClassName,
+  );
+  const _rangeMiddleClassName = cn(
+    "day-range-middle bg-muted [&>button]:bg-transparent [&>button]:text-foreground hover:[&>button]:bg-accent",
+    props.rangeMiddleClassName,
+  );
+  const _selectedClassName = cn(
+    "[&:not(.day-range-middle)>button]:bg-primary [&:not(.day-range-middle)>button]:text-primary-foreground hover:[&:not(.day-range-middle)>button]:bg-primary hover:[&:not(.day-range-middle)>button]:text-primary-foreground",
+    props.selectedClassName,
+  );
+  const _todayClassName = cn(
+    "[&:not([data-selected])>button]:bg-muted [&>button]:rounded-md",
+    props.todayClassName,
+  );
+  const _outsideClassName = cn(
+    "day-outside text-muted-foreground opacity-50 aria-selected:bg-accent/50 aria-selected:text-muted-foreground aria-selected:opacity-30",
+    props.outsideClassName,
+  );
+  const _disabledClassName = cn(
+    "text-muted-foreground opacity-50",
+    props.disabledClassName,
+  );
+  const _hiddenClassName = cn("invisible flex-1", props.hiddenClassName);
+
+  const components = React.useMemo<NonNullable<DayPickerProps["components"]>>(
+    () => ({
+      Chevron: ({ orientation }) => {
+        if (orientation === "left") {
+          return <ChevronLeft className="size-4" />;
+        }
+        if (orientation === "right") {
+          return <ChevronRight className="size-4" />;
+        }
+        return <ChevronDownIcon className="size-4" />;
+      },
+      Nav: ({ className }) => (
+        <Nav
+          className={className}
+          displayYears={displayYears}
+          navView={navView}
+          setDisplayYears={setDisplayYears}
+          startMonth={startMonth}
+          endMonth={endMonth}
+          onPrevClick={onPrevClick}
+          onNextClick={onNextClick}
+        />
+      ),
+      CaptionLabel: (captionProps) => (
+        <CaptionLabel
+          showYearSwitcher={
+            showYearSwitcher && !captionLayout?.startsWith("dropdown")
+          }
+          navView={navView}
+          setNavView={setNavView}
+          displayYears={displayYears}
+          {...captionProps}
+        />
+      ),
+      MonthGrid: ({ className, children, ...gridProps }) => (
+        <MonthGrid
+          className={className}
+          displayYears={displayYears}
+          startMonth={startMonth}
+          endMonth={endMonth}
+          navView={navView}
+          setNavView={setNavView}
+          {...gridProps}
+        >
+          {children}
+        </MonthGrid>
+      ),
+    }),
+    [
+      displayYears,
+      navView,
+      setDisplayYears,
+      setNavView,
+      startMonth,
+      endMonth,
+      onPrevClick,
+      showYearSwitcher,
+      onNextClick,
+      captionLayout,
+    ],
+  );
 
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn(
-        "bg-white group/calendar p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent dark:bg-gray-950",
-        String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
-        String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
-        className
+        "bg-background group/calendar w-fit max-w-full p-3 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(10)] in-data-[slot=popover-content]:bg-transparent [&_button]:no-underline",
+        className,
       )}
-      captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString("default", { month: "short" }),
-        ...formatters,
+          date.toLocaleString(props.locale?.code, { month: "short" }),
       }}
       classNames={{
-        root: cn("w-fit", defaultClassNames.root),
-        months: cn(
-          "flex gap-4 flex-col md:flex-row relative",
-          defaultClassNames.months
-        ),
-        month: cn("flex flex-col w-full gap-4", defaultClassNames.month),
-        nav: cn(
-          "flex items-center gap-1 w-full absolute top-0 inset-x-0 justify-between",
-          defaultClassNames.nav
-        ),
-        button_previous: cn(
-          buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
-          defaultClassNames.button_previous
-        ),
-        button_next: cn(
-          buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
-          defaultClassNames.button_next
-        ),
-        month_caption: cn(
-          "flex items-center justify-center h-(--cell-size) w-full px-(--cell-size)",
-          defaultClassNames.month_caption
-        ),
-        dropdowns: cn(
-          "w-full flex items-center text-sm font-medium justify-center h-(--cell-size) gap-1.5",
-          defaultClassNames.dropdowns
-        ),
-        dropdown_root: cn(
-          "relative has-focus:border-gray-950 border border-gray-200 shadow-xs has-focus:ring-gray-950/50 has-focus:ring-[3px] rounded-md dark:has-focus:border-gray-300 dark:border-gray-800 dark:has-focus:ring-gray-300/50",
-          defaultClassNames.dropdown_root
-        ),
-        dropdown: cn(
-          "absolute bg-white inset-0 opacity-0 dark:bg-gray-950",
-          defaultClassNames.dropdown
-        ),
-        caption_label: cn(
-          "select-none font-medium",
-          captionLayout === "label"
-            ? "text-sm"
-            : "rounded-md pl-2 pr-1 flex items-center gap-1 text-sm h-8 [&>svg]:text-gray-500 [&>svg]:size-3.5 dark:[&>svg]:text-gray-400",
-          defaultClassNames.caption_label
-        ),
-        table: "w-full border-collapse",
-        weekdays: cn("flex", defaultClassNames.weekdays),
-        weekday: cn(
-          "text-gray-500 rounded-md flex-1 font-normal text-[0.8rem] select-none dark:text-gray-400",
-          defaultClassNames.weekday
-        ),
-        week: cn("flex w-full mt-2", defaultClassNames.week),
-        week_number_header: cn(
-          "select-none w-(--cell-size)",
-          defaultClassNames.week_number_header
-        ),
-        week_number: cn(
-          "text-[0.8rem] select-none text-gray-500 dark:text-gray-400",
-          defaultClassNames.week_number
-        ),
-        day: cn(
-          "relative w-full h-full p-0 text-center [&:first-child[data-selected=true]_button]:rounded-l-md [&:last-child[data-selected=true]_button]:rounded-r-md group/day aspect-square select-none",
-          defaultClassNames.day
-        ),
-        range_start: cn(
-          "rounded-l-md bg-gray-100 dark:bg-gray-800",
-          defaultClassNames.range_start
-        ),
-        range_middle: cn("rounded-none", defaultClassNames.range_middle),
-        range_end: cn("rounded-r-md bg-gray-100 dark:bg-gray-800", defaultClassNames.range_end),
-        today: cn(
-          "bg-gray-100 text-gray-900 rounded-md data-[selected=true]:rounded-none dark:bg-gray-800 dark:text-gray-50",
-          defaultClassNames.today
-        ),
-        outside: cn(
-          "text-gray-500 aria-selected:text-gray-500 dark:text-gray-400 dark:aria-selected:text-gray-400",
-          defaultClassNames.outside
-        ),
-        disabled: cn(
-          "text-gray-500 opacity-50 dark:text-gray-400",
-          defaultClassNames.disabled
-        ),
-        hidden: cn("invisible", defaultClassNames.hidden),
-        ...classNames,
+        months: _monthsClassName,
+        month_caption: _monthCaptionClassName,
+        weekdays: _weekdaysClassName,
+        weekday: _weekdayClassName,
+        month: _monthClassName,
+        caption_label: _captionLabelClassName,
+        dropdowns: "flex h-(--cell-size) items-center justify-center gap-1",
+        dropdown_root:
+          "relative rounded-md border border-input bg-background shadow-2xs has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+        dropdown:
+          "absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed",
+        button_next: _buttonNextClassName,
+        button_previous: _buttonPreviousClassName,
+        nav: _navClassName,
+        month_grid: _monthGridClassName,
+        week: _weekClassName,
+        day: _dayClassName,
+        day_button: _dayButtonClassName,
+        range_start: _rangeStartClassName,
+        range_middle: _rangeMiddleClassName,
+        range_end: _rangeEndClassName,
+        selected: _selectedClassName,
+        today: _todayClassName,
+        outside: _outsideClassName,
+        disabled: _disabledClassName,
+        hidden: _hiddenClassName,
       }}
-      components={{
-        Root: ({ className, rootRef, ...props }) => {
-          return (
-            <div
-              data-slot="calendar"
-              ref={rootRef}
-              className={cn(className)}
-              {...props}
-            />
-          )
-        },
-        Chevron: ({ className, orientation, ...props }) => {
-          if (orientation === "left") {
-            return (
-              <ChevronLeftIcon className={cn("size-4", className)} {...props} />
-            )
-          }
-
-          if (orientation === "right") {
-            return (
-              <ChevronRightIcon
-                className={cn("size-4", className)}
-                {...props}
-              />
-            )
-          }
-
-          return (
-            <ChevronDownIcon className={cn("size-4", className)} {...props} />
-          )
-        },
-        DayButton: CalendarDayButton,
-        WeekNumber: ({ children, ...props }) => {
-          return (
-            <td {...props}>
-              <div className="flex size-(--cell-size) items-center justify-center text-center">
-                {children}
-              </div>
-            </td>
-          )
-        },
-        ...components,
-      }}
+      components={components}
+      numberOfMonths={columnsDisplayed}
       {...props}
     />
-  )
+  );
+}
+Calendar.displayName = "Calendar";
+
+function Nav({
+  className,
+  navView,
+  startMonth,
+  endMonth,
+  displayYears,
+  setDisplayYears,
+  onPrevClick,
+  onNextClick,
+}: {
+  className?: string;
+  navView: NavView;
+  startMonth?: Date;
+  endMonth?: Date;
+  displayYears: { from: number; to: number };
+  setDisplayYears: React.Dispatch<
+    React.SetStateAction<{ from: number; to: number }>
+  >;
+  onPrevClick?: (date: Date) => void;
+  onNextClick?: (date: Date) => void;
+}) {
+  const { t } = useTranslation(I18NNAMESPACE);
+  const { nextMonth, previousMonth, goToMonth } = useDayPicker();
+  const yearsPerPage = displayYears.to - displayYears.from + 1;
+
+  const isPreviousDisabled = (() => {
+    if (navView === "years") {
+      return (
+        (startMonth &&
+          differenceInCalendarDays(
+            new Date(displayYears.from - 1, 0, 1),
+            startMonth,
+          ) < 0) ||
+        (endMonth &&
+          differenceInCalendarDays(
+            new Date(displayYears.from - 1, 0, 1),
+            endMonth,
+          ) > 0)
+      );
+    }
+    return !previousMonth;
+  })();
+
+  const isNextDisabled = (() => {
+    if (navView === "years") {
+      return (
+        (startMonth &&
+          differenceInCalendarDays(
+            new Date(displayYears.to + 1, 0, 1),
+            startMonth,
+          ) < 0) ||
+        (endMonth &&
+          differenceInCalendarDays(
+            new Date(displayYears.to + 1, 0, 1),
+            endMonth,
+          ) > 0)
+      );
+    }
+    return !nextMonth;
+  })();
+
+  const handlePreviousClick = () => {
+    if (navView === "years") {
+      setDisplayYears((prev) => ({
+        from: prev.from - (prev.to - prev.from + 1),
+        to: prev.to - (prev.to - prev.from + 1),
+      }));
+      onPrevClick?.(
+        new Date(
+          displayYears.from - (displayYears.to - displayYears.from),
+          0,
+          1,
+        ),
+      );
+      return;
+    }
+    if (!previousMonth) return;
+    goToMonth(previousMonth);
+    onPrevClick?.(previousMonth);
+  };
+
+  const handleNextClick = () => {
+    if (navView === "years") {
+      setDisplayYears((prev) => ({
+        from: prev.from + (prev.to - prev.from + 1),
+        to: prev.to + (prev.to - prev.from + 1),
+      }));
+      onNextClick?.(
+        new Date(
+          displayYears.from + (displayYears.to - displayYears.from),
+          0,
+          1,
+        ),
+      );
+      return;
+    }
+    if (!nextMonth) return;
+    goToMonth(nextMonth);
+    onNextClick?.(nextMonth);
+  };
+  return (
+    <nav className={cn("flex items-center", className)}>
+      <Button
+        variant="outline"
+        className="absolute left-0 size-(--cell-size) bg-transparent p-0 opacity-80 hover:opacity-100"
+        type="button"
+        tabIndex={isPreviousDisabled ? undefined : -1}
+        disabled={isPreviousDisabled}
+        aria-label={
+          navView === "years"
+            ? t("go_to_previous_years", { years: yearsPerPage })
+            : labelPrevious(previousMonth)
+        }
+        onClick={handlePreviousClick}
+      >
+        <ChevronLeft className="size-4" />
+      </Button>
+
+      <Button
+        variant="outline"
+        className="absolute right-0 size-(--cell-size) bg-transparent p-0 opacity-80 hover:opacity-100"
+        type="button"
+        tabIndex={isNextDisabled ? undefined : -1}
+        disabled={isNextDisabled}
+        aria-label={
+          navView === "years"
+            ? t("go_to_next_years", { years: yearsPerPage })
+            : labelNext(nextMonth)
+        }
+        onClick={handleNextClick}
+      >
+        <ChevronRight className="size-4" />
+      </Button>
+    </nav>
+  );
 }
 
-function CalendarDayButton({
-  className,
-  day,
-  modifiers,
+function CaptionLabel({
+  children,
+  showYearSwitcher,
+  navView,
+  setNavView,
+  displayYears,
   ...props
-}: React.ComponentProps<typeof DayButton>) {
-  const defaultClassNames = getDefaultClassNames()
-
-  const ref = React.useRef<HTMLButtonElement>(null)
-  React.useEffect(() => {
-    if (modifiers.focused) ref.current?.focus()
-  }, [modifiers.focused])
-
+}: {
+  showYearSwitcher?: boolean;
+  navView: NavView;
+  setNavView: React.Dispatch<React.SetStateAction<NavView>>;
+  displayYears: { from: number; to: number };
+} & React.HTMLAttributes<HTMLSpanElement>) {
+  if (!showYearSwitcher) return <span {...props}>{children}</span>;
   return (
     <Button
-      ref={ref}
-      variant="ghost"
-      size="icon"
-      data-day={day.date.toLocaleDateString()}
-      data-selected-single={
-        modifiers.selected &&
-        !modifiers.range_start &&
-        !modifiers.range_end &&
-        !modifiers.range_middle
-      }
-      data-range-start={modifiers.range_start}
-      data-range-end={modifiers.range_end}
-      data-range-middle={modifiers.range_middle}
-      className={cn(
-        "data-[selected-single=true]:bg-gray-900 data-[selected-single=true]:text-gray-50 data-[range-middle=true]:bg-gray-100 data-[range-middle=true]:text-gray-900 data-[range-start=true]:bg-gray-900 data-[range-start=true]:text-gray-50 data-[range-end=true]:bg-gray-900 data-[range-end=true]:text-gray-50 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-ring/50 dark:hover:text-gray-900 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-[3px] data-[range-end=true]:rounded-md data-[range-end=true]:rounded-r-md data-[range-middle=true]:rounded-none data-[range-start=true]:rounded-md data-[range-start=true]:rounded-l-md [&>span]:text-xs [&>span]:opacity-70 dark:data-[selected-single=true]:bg-gray-50 dark:data-[selected-single=true]:text-gray-900 dark:data-[range-middle=true]:bg-gray-800 dark:data-[range-middle=true]:text-gray-50 dark:data-[range-start=true]:bg-gray-50 dark:data-[range-start=true]:text-gray-900 dark:data-[range-end=true]:bg-gray-50 dark:data-[range-end=true]:text-gray-900 dark:dark:hover:text-gray-50",
-        defaultClassNames.day,
-        className
-      )}
-      {...props}
-    />
-  )
+      className="h-7 w-full truncate text-sm font-medium"
+      variant="outline"
+      size="sm"
+      onClick={() => setNavView((prev) => (prev === "days" ? "years" : "days"))}
+    >
+      {navView === "days"
+        ? children
+        : displayYears.from + " - " + displayYears.to}
+    </Button>
+  );
 }
 
-export { Calendar, CalendarDayButton }
+function MonthGrid({
+  className,
+  children,
+  displayYears,
+  startMonth,
+  endMonth,
+  navView,
+  setNavView,
+  ...props
+}: {
+  className?: string;
+  children: React.ReactNode;
+  displayYears: { from: number; to: number };
+  startMonth?: Date;
+  endMonth?: Date;
+  navView: NavView;
+  setNavView: React.Dispatch<React.SetStateAction<NavView>>;
+} & React.TableHTMLAttributes<HTMLTableElement>) {
+  if (navView === "years") {
+    return (
+      <YearGrid
+        displayYears={displayYears}
+        startMonth={startMonth}
+        endMonth={endMonth}
+        setNavView={setNavView}
+        navView={navView}
+        className={className}
+        {...props}
+      />
+    );
+  }
+  return (
+    <table className={className} {...props}>
+      {children}
+    </table>
+  );
+}
+
+function YearGrid({
+  className,
+  displayYears,
+  startMonth,
+  endMonth,
+  setNavView,
+  navView,
+  ...props
+}: {
+  className?: string;
+  displayYears: { from: number; to: number };
+  startMonth?: Date;
+  endMonth?: Date;
+  setNavView: React.Dispatch<React.SetStateAction<NavView>>;
+  navView: NavView;
+} & React.HTMLAttributes<HTMLDivElement>) {
+  const { goToMonth, selected, dayPickerProps } = useDayPicker();
+  let selectedDate: Date | undefined;
+  switch (dayPickerProps.mode) {
+    case "single":
+      selectedDate = selected as Date | undefined;
+      break;
+    case "range":
+      selectedDate = (selected as DateRange | undefined)?.from;
+      break;
+    case "multiple":
+      selectedDate = (selected as Date[] | undefined)?.[0];
+      break;
+  }
+
+  return (
+    <div className={cn("grid grid-cols-4 gap-y-2", className)} {...props}>
+      {Array.from(
+        { length: displayYears.to - displayYears.from + 1 },
+        (_, i) => {
+          const isBefore =
+            differenceInCalendarDays(
+              new Date(displayYears.from + i, 11, 31),
+              startMonth!,
+            ) < 0;
+
+          const isAfter =
+            differenceInCalendarDays(
+              new Date(displayYears.from + i, 0, 0),
+              endMonth!,
+            ) > 0;
+
+          const isDisabled = isBefore || isAfter;
+          return (
+            <Button
+              key={i}
+              className={cn(
+                "h-7 w-full text-sm font-normal text-foreground",
+                displayYears.from + i === new Date().getFullYear() &&
+                  "bg-accent font-medium text-accent-foreground",
+              )}
+              variant="ghost"
+              onClick={() => {
+                setNavView("days");
+                goToMonth(
+                  new Date(
+                    displayYears.from + i,
+                    selectedDate?.getMonth() ?? 0,
+                  ),
+                );
+              }}
+              disabled={navView === "years" ? isDisabled : undefined}
+            >
+              {displayYears.from + i}
+            </Button>
+          );
+        },
+      )}
+    </div>
+  );
+}
+
+export { Calendar };

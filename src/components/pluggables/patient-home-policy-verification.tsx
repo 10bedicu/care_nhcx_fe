@@ -1,18 +1,20 @@
 import { ShieldCheckIcon } from "lucide-react";
 import { FC, useState } from "react";
 
+import { NhcxScope } from "@/components/nhcx-scope";
 import {
-  PolicyVerificationForm,
   PolicyVerificationContext,
+  PolicyVerificationForm,
 } from "@/components/policy-verification/policy-verification-form";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { Patient } from "@/types/patient";
 
 type PatientHomePolicyVerificationProps = {
@@ -39,45 +41,54 @@ const PatientHomePolicyVerification: FC<PatientHomePolicyVerificationProps> = ({
   };
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <button
-          type="button"
-          className={`flex-1 flex flex-row md:flex-col gap-1.25 p-1 pb-2 rounded-lg shadow bg-white ${className ?? ""}`}
-        >
-          <div className="relative flex md:py-3 py-0 rounded-t-md rounded-b-lg md:bg-gray-100 bg-white">
-            <div className="rounded-xl bg-white md:shadow shadow-none mx-auto items-center flex p-2">
-              <ShieldCheckIcon className="size-8 text-teal-700" />
-            </div>
-          </div>
-          <div className="flex items-center gap-1 justify-center">
-            <span className="text-sm font-semibold">Verify Policy</span>
-          </div>
-        </button>
-      </SheetTrigger>
-      <SheetContent
-        side="right"
-        className="w-full sm:max-w-2xl overflow-y-auto overflow-x-hidden p-0 flex flex-col"
+    <NhcxScope>
+      {/*
+       * A tile in the host's quick-actions grid, beside its own `QuickAction`
+       * tiles (care_fe pages/Encounters/tabs/overview/quick-actions.tsx). The
+       * classes are the host's, palette colours included, so the tiles match.
+       */}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={cn(
+          "flex h-auto w-full min-w-0 flex-1 flex-row items-center justify-start gap-1.25 rounded-lg bg-white p-1 pb-2 text-left whitespace-normal shadow outline-0 transition hover:bg-muted-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex-col md:items-stretch md:text-center",
+          className,
+        )}
       >
-        <SheetHeader className="px-6 pt-6 pb-4 border-b shrink-0">
-          <SheetTitle className="flex items-center gap-2">
-            <ShieldCheckIcon className="size-5 text-primary" />
-            Policy Verification
-          </SheetTitle>
-          <SheetDescription>
-            Look up a policy and tap to verify. Results from the last 3 hours
-            can be reused when starting a claim.
-          </SheetDescription>
-        </SheetHeader>
-        <div className="flex-1 overflow-y-auto overflow-x-hidden px-6 py-4 min-w-0">
-          <PolicyVerificationForm
-            context={context}
-            embedded
-            skipSaveForVerification
-          />
-        </div>
-      </SheetContent>
-    </Sheet>
+        <span className="relative flex shrink-0 items-center justify-center rounded-t-md rounded-b-lg bg-white py-0 md:w-full md:bg-gray-100 md:py-3">
+          <span className="mx-auto flex size-9 shrink-0 items-center justify-center rounded-xl bg-white p-2 shadow-none md:shadow">
+            <ShieldCheckIcon
+              className="size-5 text-teal-700"
+              aria-hidden="true"
+            />
+          </span>
+        </span>
+        <span className="flex min-w-0 flex-1 items-center justify-start gap-1 md:w-full md:justify-center">
+          <span className="min-w-0 text-sm leading-5 font-semibold">
+            Verify Policy
+          </span>
+        </span>
+      </button>
+
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent size="lg" className="overflow-hidden">
+          <SheetHeader>
+            <SheetTitle>Policy Verification</SheetTitle>
+            <SheetDescription>
+              Look up a policy and tap to verify. Results from the last 3 hours
+              can be reused when starting a claim.
+            </SheetDescription>
+          </SheetHeader>
+          <SheetBody>
+            <PolicyVerificationForm
+              context={context}
+              embedded
+              skipSaveForVerification
+            />
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
+    </NhcxScope>
   );
 };
 

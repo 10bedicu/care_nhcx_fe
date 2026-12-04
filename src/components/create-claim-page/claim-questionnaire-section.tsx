@@ -1,14 +1,27 @@
-import { Card, CardContent, CardHeader } from "../ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "../ui/card";
 import {
   AlertCircleIcon,
   CheckCircle2Icon,
-  ChevronDownIcon,
+  CheckIcon,
   ChevronRightIcon,
-  ClipboardListIcon,
+  FileTextIcon,
   LockIcon,
   PlusIcon,
   TrashIcon,
+  UploadIcon,
+  XIcon,
 } from "lucide-react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   FormControl,
   FormItem,
@@ -45,6 +58,8 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { DateTimePicker } from "../ui/date-time-picker";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 
 import { Textarea } from "../ui/textarea";
 import { apis } from "@/apis";
@@ -191,32 +206,25 @@ function ChoiceInput({
 
   if (options.length <= 4) {
     return (
-      <div className="space-y-2">
-        {options.map((opt) => {
-          const val = getOptionValue(opt);
-          const checked = selectedCode === val;
-          return (
-            <label
-              key={val}
-              className={cn(
-                "flex items-center gap-2 p-2 rounded-md border cursor-pointer transition-colors text-sm",
-                checked
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:bg-muted/50",
-                disabled && "opacity-50 cursor-not-allowed"
-              )}
-            >
-              <input
-                type="radio"
-                className="accent-primary"
-                checked={checked}
-                disabled={disabled}
-                onChange={() => handleSelect(val)}
-              />
-              {getOptionLabel(opt)}
-            </label>
-          );
-        })}
+      <div className="flex flex-col gap-3">
+        <RadioGroup
+          value={selectedCode}
+          onValueChange={handleSelect}
+          disabled={disabled}
+        >
+          {options.map((opt) => {
+            const val = getOptionValue(opt);
+            return (
+              <Label
+                key={val}
+                className="flex items-center gap-2 text-sm leading-snug font-normal has-data-disabled:text-muted-foreground"
+              >
+                <RadioGroupItem value={val} />
+                {getOptionLabel(opt)}
+              </Label>
+            );
+          })}
+        </RadioGroup>
         {fhirItem.type === "open-choice" && (
           <Input
             value={
@@ -237,7 +245,7 @@ function ChoiceInput({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <Select
         value={selectedCode}
         onValueChange={handleSelect}
@@ -286,6 +294,7 @@ function AttachmentInput({
   disabled: boolean;
 }) {
   const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { field } = useController({
     name: `${answerPath}.value_attachment` as FieldPath<
       z.infer<typeof createClaimFormSchema>
@@ -315,42 +324,50 @@ function AttachmentInput({
 
   if (field.value) {
     return (
-      <div className="flex items-center gap-2 text-sm">
-        <span className="text-green-600 font-medium">✓ File attached</span>
+      <div className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">
+        <FileTextIcon
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+        <Badge variant="green">
+          <CheckIcon aria-hidden="true" />
+          File attached
+        </Badge>
         <Button
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-6 px-2 text-xs"
+          size="icon-sm"
+          className="ml-auto"
+          aria-label="Remove"
           onClick={() => field.onChange(undefined)}
           disabled={disabled}
         >
-          Remove
+          <XIcon />
         </Button>
       </div>
     );
   }
 
   return (
-    <div className="relative inline-block">
+    <div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="hidden"
+        onChange={handleFileChange}
+        disabled={disabled || isUploading}
+        accept={ALLOWED_UPLOAD_ACCEPT}
+      />
       <Button
         type="button"
         variant="outline"
         size="sm"
         disabled={disabled || isUploading}
-        className="relative"
-        asChild
+        loading={isUploading}
+        onClick={() => fileInputRef.current?.click()}
       >
-        <span>
-          {isUploading ? "Reading…" : "Upload file"}
-          <input
-            type="file"
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            onChange={handleFileChange}
-            disabled={disabled || isUploading}
-            accept={ALLOWED_UPLOAD_ACCEPT}
-          />
-        </span>
+        {!isUploading && <UploadIcon />}
+        {isUploading ? "Reading…" : "Upload file"}
       </Button>
     </div>
   );
@@ -360,10 +377,12 @@ function QuestionnaireAnswerInput({
   fhirItem,
   answerPath,
   form,
+  locked,
 }: {
   fhirItem: QuestionnaireItem;
   answerPath: string;
   form: UseFormReturn<z.infer<typeof createClaimFormSchema>>;
+  locked?: boolean;
 }) {
   const typeToValueField: Partial<Record<QuestionnaireItemType, string>> = {
     boolean: "value_boolean",
@@ -387,18 +406,20 @@ function QuestionnaireAnswerInput({
     control: form.control,
   });
 
-  const disabled = !!fhirItem.readOnly;
+  // Base UI radios and checkboxes are not native controls, so the locked
+  // card's disabled fieldset does not reach them.
+  const disabled = !!fhirItem.readOnly || !!locked;
 
   if (fhirItem.type === "boolean") {
     return (
-      <div className="flex items-center gap-2 h-9">
+      <Label className="flex w-fit items-center gap-2 text-sm font-normal has-data-disabled:text-muted-foreground">
         <Checkbox
           checked={!!field.value}
           onCheckedChange={field.onChange}
           disabled={disabled}
         />
-        <span className="text-sm">{field.value ? "Yes" : "No"}</span>
-      </div>
+        {field.value ? "Yes" : "No"}
+      </Label>
     );
   }
 
@@ -457,7 +478,6 @@ function QuestionnaireAnswerInput({
           field.onChange(value ? format(value, "yyyy-MM-dd") : undefined);
         }}
         disabled={disabled}
-        placeholder="dd/MM/yyyy"
       />
     );
   }
@@ -470,7 +490,6 @@ function QuestionnaireAnswerInput({
           field.onChange(value ? value.toISOString() : undefined);
         }}
         disabled={disabled}
-        placeholder="dd/MM/yyyy hh:mm aa"
       />
     );
   }
@@ -539,10 +558,12 @@ function RepeatingAnswerField({
   fhirItem,
   itemBasePath,
   form,
+  locked,
 }: {
   fhirItem: QuestionnaireItem;
   itemBasePath: string;
   form: UseFormReturn<z.infer<typeof createClaimFormSchema>>;
+  locked?: boolean;
 }) {
   const { fields, append, remove } = useFieldArray({
     name: `${itemBasePath}.answer` as FieldArrayPath<
@@ -552,14 +573,15 @@ function RepeatingAnswerField({
   });
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       {fields.map((f, idx) => (
         <div key={f.id} className="flex items-start gap-2">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <QuestionnaireAnswerInput
               fhirItem={fhirItem}
               answerPath={`${itemBasePath}.answer.${idx}`}
               form={form}
+              locked={locked}
             />
           </div>
           {fields.length > 1 && (
@@ -567,10 +589,11 @@ function RepeatingAnswerField({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-9 w-9 shrink-0"
+              className="shrink-0"
+              aria-label="Remove answer"
               onClick={() => remove(idx)}
             >
-              <TrashIcon className="h-4 w-4 text-destructive" />
+              <TrashIcon className="text-destructive" />
             </Button>
           )}
         </div>
@@ -579,10 +602,10 @@ function RepeatingAnswerField({
         type="button"
         variant="outline"
         size="sm"
-        className="h-7 text-xs"
+        className="self-start"
         onClick={() => append({})}
       >
-        <PlusIcon className="h-3 w-3 mr-1" />
+        <PlusIcon />
         Add answer
       </Button>
     </div>
@@ -596,6 +619,7 @@ function QuestionnaireItemRenderer({
   depth,
   encounterId,
   showFieldErrors,
+  locked,
 }: {
   fhirItem: QuestionnaireItem;
   itemBasePath: string;
@@ -603,6 +627,7 @@ function QuestionnaireItemRenderer({
   depth: number;
   encounterId: string;
   showFieldErrors: boolean;
+  locked?: boolean;
 }) {
   const [groupExpanded, setGroupExpanded] = useState(true);
 
@@ -615,31 +640,33 @@ function QuestionnaireItemRenderer({
 
   if (fhirItem.type === "display") {
     return (
-      <p className="text-sm text-muted-foreground italic py-0.5">
-        {itemLabel(fhirItem)}
-      </p>
+      <p className="text-sm text-muted-foreground">{itemLabel(fhirItem)}</p>
     );
   }
 
   if (fhirItem.type === "group") {
     return (
-      <div
-        className={cn("space-y-3", depth > 0 && "border-l-2 border-muted pl-4")}
+      <Collapsible
+        open={groupExpanded}
+        onOpenChange={setGroupExpanded}
+        className={cn(
+          "flex flex-col gap-3 rounded-md border p-3",
+          // Nested groups alternate surfaces so each level stays distinct.
+          depth % 2 === 0 ? "bg-muted/50" : "bg-background",
+        )}
       >
-        <button
-          type="button"
-          className="flex items-center gap-1.5 w-full text-left"
-          onClick={() => setGroupExpanded((v) => !v)}
-        >
-          {groupExpanded ? (
-            <ChevronDownIcon className="w-4 h-4 text-muted-foreground" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4 text-muted-foreground" />
-          )}
-          <span className="font-medium text-sm">{itemLabel(fhirItem)}</span>
-        </button>
-        {groupExpanded &&
-          fhirItem.item?.map((child, ci) => (
+        <CollapsibleTrigger className="-my-1 flex w-full items-center gap-2 py-1 text-left text-sm font-semibold">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              groupExpanded && "rotate-90",
+            )}
+          />
+          <span className="min-w-0 wrap-anywhere">{itemLabel(fhirItem)}</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="flex flex-col gap-4">
+          {fhirItem.item?.map((child, ci) => (
             <QuestionnaireItemRenderer
               key={child.linkId}
               fhirItem={child}
@@ -648,9 +675,11 @@ function QuestionnaireItemRenderer({
               depth={depth + 1}
               encounterId={encounterId}
               showFieldErrors={showFieldErrors}
+              locked={locked}
             />
           ))}
-      </div>
+        </CollapsibleContent>
+      </Collapsible>
     );
   }
 
@@ -662,12 +691,17 @@ function QuestionnaireItemRenderer({
     showFieldErrors && fhirItem.required && !hasValue;
 
   return (
-    <FormItem className="space-y-1.5">
-      <FormLabel className="text-sm">
+    <FormItem>
+      {/* Question texts are sentences: let them wrap as inline text. */}
+      <FormLabel className="block leading-snug">
         {itemLabel(fhirItem)}
-        {fhirItem.required && <span className="text-red-500 ml-0.5">*</span>}
+        {fhirItem.required && (
+          <span aria-hidden="true" className="ml-0.5 text-destructive">
+            *
+          </span>
+        )}
         {fhirItem.readOnly && (
-          <Badge variant="secondary" className="ml-2 text-xs font-normal">
+          <Badge variant="secondary" size="sm" className="ml-2 align-middle">
             Read-only
           </Badge>
         )}
@@ -678,19 +712,19 @@ function QuestionnaireItemRenderer({
             fhirItem={fhirItem}
             itemBasePath={itemBasePath}
             form={form}
+            locked={locked}
           />
         ) : (
           <QuestionnaireAnswerInput
             fhirItem={fhirItem}
             answerPath={`${itemBasePath}.answer.0`}
             form={form}
+            locked={locked}
           />
         )}
       </FormControl>
       {showRequiredError && (
-        <p className="text-sm font-medium text-destructive">
-          This field is required
-        </p>
+        <p className="text-sm text-destructive">This field is required</p>
       )}
       <FormMessage />
     </FormItem>
@@ -750,6 +784,7 @@ export function QuestionnaireResponseCard({
 
   return (
     <Card
+      size="sm"
       className={cn(hasError && cardErrorBorderClass, locked && "opacity-90")}
     >
       <fieldset
@@ -759,39 +794,37 @@ export function QuestionnaireResponseCard({
           locked && "pointer-events-none",
         )}
       >
-        <CardHeader className="pb-3 pt-4">
-          <div className="flex items-center gap-2">
-            <ClipboardListIcon className="w-4 h-4 shrink-0 text-primary" />
-            <span className="font-semibold text-sm">{detail.title}</span>
+        <CardHeader>
+          <CardTitle className="flex min-w-0 flex-wrap items-center gap-2 self-center">
+            <span className="min-w-0 wrap-anywhere">{detail.title}</span>
             {detail.purpose && (
-              <Badge variant="outline" className="text-xs font-normal">
+              <Badge variant="outline">
                 {PURPOSE_LABELS[detail.purpose] ?? detail.purpose}
               </Badge>
             )}
-            {locked ? (
-              <Badge
-                variant="outline"
-                className="ml-auto gap-1 border-muted-foreground/30 text-muted-foreground"
-              >
-                <LockIcon className="w-3 h-3" />
-                From previous claim
-              </Badge>
-            ) : (
-              onRemove && (
+          </CardTitle>
+          {(locked || onRemove) && (
+            <CardAction>
+              {locked ? (
+                <Badge variant="secondary">
+                  <LockIcon aria-hidden="true" />
+                  From previous claim
+                </Badge>
+              ) : (
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 ml-auto text-destructive hover:text-destructive hover:bg-destructive/10"
+                  size="icon-sm"
+                  aria-label="Remove questionnaire"
                   onClick={onRemove}
                 >
-                  <TrashIcon className="w-3.5 h-3.5" />
+                  <TrashIcon className="text-destructive" />
                 </Button>
-              )
-            )}
-          </div>
+              )}
+            </CardAction>
+          )}
         </CardHeader>
-        <CardContent className="space-y-5 pt-0">
+        <CardContent className="flex flex-col gap-4">
           {detail.items.map((fhirItem, idx) => (
             <QuestionnaireItemRenderer
               key={fhirItem.linkId}
@@ -801,6 +834,7 @@ export function QuestionnaireResponseCard({
               depth={0}
               encounterId={encounterId}
               showFieldErrors={showFieldErrors}
+              locked={locked}
             />
           ))}
         </CardContent>
@@ -825,27 +859,20 @@ export function QuestionnaireRequirementRow({
   isLoading?: boolean;
   onAdd?: () => void;
 }) {
-  const hasIssue = status !== "complete";
-  const useRequiredStyle = isRequired && hasIssue;
-  const useOptionalStyle = !isRequired && hasIssue;
-
   return (
-    <div
-      className={cn(
-        "flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm",
-        status === "complete" && "bg-green-50 text-green-800",
-        useRequiredStyle && "bg-red-50 text-red-800",
-        useOptionalStyle && "bg-blue-50 text-blue-800"
-      )}
-    >
-      <div className="flex items-center gap-1.5 min-w-0">
+    <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-2 text-sm">
+      <div className="flex min-w-0 items-center gap-2">
         {status === "complete" ? (
-          <CheckCircle2Icon className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
+          <CheckCircle2Icon
+            aria-hidden="true"
+            className="size-4 shrink-0 text-green-600"
+          />
         ) : (
           <AlertCircleIcon
+            aria-hidden="true"
             className={cn(
-              "w-3.5 h-3.5 flex-shrink-0",
-              useRequiredStyle ? "text-red-600" : "text-blue-500"
+              "size-4 shrink-0",
+              isRequired ? "text-destructive" : "text-blue-600",
             )}
           />
         )}
@@ -856,36 +883,26 @@ export function QuestionnaireRequirementRow({
           type="button"
           variant="outline"
           size="sm"
-          className={cn(
-            "h-6 text-xs px-2 shrink-0 bg-white",
-            isRequired
-              ? "border-red-300 hover:bg-red-50"
-              : "border-blue-300 hover:bg-blue-50"
-          )}
+          className="shrink-0"
           onClick={(e) => {
             e.stopPropagation();
             onAdd();
           }}
         >
-          <PlusIcon className="w-3 h-3 mr-0.5" />
+          <PlusIcon />
           Add
         </Button>
       )}
       {status === "missing" && isLoading && (
-        <InlineLoading
-          label="Loading…"
-          className={isRequired ? "text-red-600" : "text-blue-600"}
-        />
+        <InlineLoading label="Loading…" className="shrink-0" />
       )}
       {status === "incomplete" && (
-        <span
-          className={cn(
-            "text-xs shrink-0 font-medium",
-            isRequired ? "text-red-600" : "text-blue-600"
-          )}
+        <Badge
+          variant={isRequired ? "destructive" : "secondary"}
+          className="shrink-0"
         >
           Complete below
-        </span>
+        </Badge>
       )}
     </div>
   );
@@ -898,6 +915,7 @@ export function AddQuestionnaireSection({
   coverageEligibilityRequest,
   claimUse,
   isResubmit,
+  isItemLocked = false,
 }: {
   form: UseFormReturn<z.infer<typeof createClaimFormSchema>>;
   index: number;
@@ -905,6 +923,8 @@ export function AddQuestionnaireSection({
   coverageEligibilityRequest?: CoverageEligibilityRequest;
   claimUse: ClaimUseChoice | undefined;
   isResubmit?: boolean;
+  /** The item is read-only (approved or disabled): the toggle is disabled too. */
+  isItemLocked?: boolean;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const didAutoExpandRef = useRef(false);
@@ -1230,30 +1250,36 @@ export function AddQuestionnaireSection({
     (questionnaireRequirements.length > 0 && !allDetailsLoaded);
 
   return (
-    <div className="space-y-4">
-      <div
+    <Collapsible
+      open={isExpanded}
+      onOpenChange={setIsExpanded}
+      // A disabled item ignores pointer input; keep the toggle out of
+      // keyboard reach too, as it was before it became a real button.
+      disabled={!!isItemDisabled || isItemLocked}
+      className="flex flex-col gap-3"
+    >
+      <CollapsibleTrigger
         className={cn(
-          "flex items-center justify-between cursor-pointer p-3 border rounded-lg hover:bg-muted/50",
+          "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted",
           showValidationIssue && sectionErrorBorderClass,
         )}
-        onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex items-center space-x-2">
-          {isExpanded ? (
-            <ChevronDownIcon className="w-4 h-4" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4" />
-          )}
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              isExpanded && "rotate-90",
+            )}
+          />
           <span className="font-medium">Questionnaires</span>
           {!showValidationIssue && itemQRCount > 0 && (
-            <Badge variant="secondary" className="ml-2">
-              {itemQRCount}
-            </Badge>
+            <Badge variant="secondary">{itemQRCount}</Badge>
           )}
           <SectionValidationBadges counts={questionnaireValidation} />
-        </div>
+        </span>
         {isLoading && <InlineLoading label="Loading questionnaires…" />}
-      </div>
+      </CollapsibleTrigger>
 
       {(mandatoryQRFieldState.error?.message || mandatoryQRField.value) && (
         <SectionErrorMessage
@@ -1264,91 +1290,85 @@ export function AddQuestionnaireSection({
         />
       )}
 
-      {isExpanded && (
-        <div className="space-y-4 pl-4">
-          {requiredStatuses.length > 0 && (
-            <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Required Questionnaires
-              </p>
-              <div className="space-y-1.5">
-                {requiredStatuses.map(({ req, status }) => {
-                  const label =
-                    req.questionnaire?.title ??
-                    req.code.text ??
-                    req.code.coding?.[0]?.display ??
-                    req.code_code;
-                  const detail = getDetailForReq(req);
-                  return (
-                    <QuestionnaireRequirementRow
-                      key={req.id}
-                      label={label}
-                      status={status}
-                      isRequired
-                      isLoading={!detail && isLoading}
-                      onAdd={
-                        detail ? () => addQuestionnaireForReq(req) : undefined
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {optionalStatuses.length > 0 && (
-            <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Optional Questionnaires
-              </p>
-              <div className="space-y-1.5">
-                {optionalStatuses.map(({ req, status }) => {
-                  const label =
-                    req.questionnaire?.title ??
-                    req.code.text ??
-                    req.code.coding?.[0]?.display ??
-                    req.code_code;
-                  const detail = getDetailForReq(req);
-                  return (
-                    <QuestionnaireRequirementRow
-                      key={req.id}
-                      label={label}
-                      status={status}
-                      isRequired={false}
-                      isLoading={!detail && isLoading}
-                      onAdd={
-                        detail ? () => addQuestionnaireForReq(req) : undefined
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {loadedDetails.length > 0 && (
-            <div className="space-y-4">
-              {loadedDetails.map((detail) => {
-                const qrIdx = watchedQR.findIndex(
-                  (r) => r.questionnaire === detail.full_url,
-                );
-                if (qrIdx === -1) return null;
+      <CollapsibleContent className="flex flex-col gap-3">
+        {requiredStatuses.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-md border bg-muted/50 p-3">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Required Questionnaires
+            </p>
+            <div className="divide-y divide-border rounded-md border bg-background">
+              {requiredStatuses.map(({ req, status }) => {
+                const label =
+                  req.questionnaire?.title ??
+                  req.code.text ??
+                  req.code.coding?.[0]?.display ??
+                  req.code_code;
+                const detail = getDetailForReq(req);
                 return (
-                  <QuestionnaireResponseCard
-                    key={detail.full_url}
-                    detail={detail}
-                    qrIdx={qrIdx}
-                    form={form}
-                    encounterId={encounterId}
-                    onRemove={() => removeQuestionnaireForDetail(detail)}
-                    locked={watchedQR[qrIdx]?._locked === true && !isResubmit}
+                  <QuestionnaireRequirementRow
+                    key={req.id}
+                    label={label}
+                    status={status}
+                    isRequired
+                    isLoading={!detail && isLoading}
+                    onAdd={
+                      detail ? () => addQuestionnaireForReq(req) : undefined
+                    }
                   />
                 );
               })}
             </div>
-          )}
-        </div>
-      )}
-    </div>
+          </div>
+        )}
+
+        {optionalStatuses.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-md border bg-muted/50 p-3">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Optional Questionnaires
+            </p>
+            <div className="divide-y divide-border rounded-md border bg-background">
+              {optionalStatuses.map(({ req, status }) => {
+                const label =
+                  req.questionnaire?.title ??
+                  req.code.text ??
+                  req.code.coding?.[0]?.display ??
+                  req.code_code;
+                const detail = getDetailForReq(req);
+                return (
+                  <QuestionnaireRequirementRow
+                    key={req.id}
+                    label={label}
+                    status={status}
+                    isRequired={false}
+                    isLoading={!detail && isLoading}
+                    onAdd={
+                      detail ? () => addQuestionnaireForReq(req) : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {loadedDetails.map((detail) => {
+          const qrIdx = watchedQR.findIndex(
+            (r) => r.questionnaire === detail.full_url,
+          );
+          if (qrIdx === -1) return null;
+          return (
+            <QuestionnaireResponseCard
+              key={detail.full_url}
+              detail={detail}
+              qrIdx={qrIdx}
+              form={form}
+              encounterId={encounterId}
+              onRemove={() => removeQuestionnaireForDetail(detail)}
+              locked={watchedQR[qrIdx]?._locked === true && !isResubmit}
+            />
+          );
+        })}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

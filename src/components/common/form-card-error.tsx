@@ -1,31 +1,26 @@
 import { AlertCircleIcon } from "lucide-react";
 import { CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
 import {
   hasSectionValidationIssue,
   type SectionValidationCounts,
 } from "@/lib/form-card-validation";
 
-export const sectionErrorBorderClass = "border-red-500 bg-red-50/50";
-export const cardErrorBorderClass = "border-red-500 overflow-hidden";
+export const sectionErrorBorderClass = "border-destructive bg-destructive/5";
+export const cardErrorBorderClass = "border-destructive overflow-hidden";
 
 export function FormCardErrorFooter({ message }: { message: string }) {
   return (
-    <CardFooter className="rounded-b-xl px-6 py-3 border-t border-red-200 bg-red-50 flex-col items-start gap-2">
-      <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-        <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-        {message}
-      </div>
+    <CardFooter className="items-start gap-2 border-t border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive group-data-[size=sm]/card:pb-2">
+      <AlertCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 wrap-anywhere">{message}</span>
     </CardFooter>
   );
 }
 
 export function SectionErrorMessage({ message }: { message?: string }) {
   if (!message) return null;
-  return (
-    <p className={cn("text-sm font-medium text-red-600 px-1")}>{message}</p>
-  );
+  return <p className="px-1 text-sm text-destructive">{message}</p>;
 }
 
 export function SectionValidationBadges({
@@ -45,12 +40,12 @@ export function SectionValidationBadges({
   return (
     <>
       {counts.requiredMissing > 0 && (
-        <Badge variant="destructive" className="ml-1 text-xs">
+        <Badge variant="destructive" className="ml-1">
           {formatRequired(counts.requiredMissing)}
         </Badge>
       )}
       {counts.incomplete > 0 && (
-        <Badge variant="destructive" className="ml-1 text-xs">
+        <Badge variant="destructive" className="ml-1">
           {counts.incomplete} incomplete
         </Badge>
       )}

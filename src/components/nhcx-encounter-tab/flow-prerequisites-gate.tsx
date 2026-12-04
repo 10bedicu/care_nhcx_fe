@@ -1,10 +1,16 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
 import { ArrowRightIcon, CircleAlertIcon, ShieldXIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { FC } from "react";
-import { Link } from "raviger";
+import { HrefLink } from "@/lib/router";
 import { PrerequisiteGroupState } from "./flow-prerequisites";
+import { cn } from "@/lib/utils";
 
 type FlowPrerequisitesGateProps = {
   title: string;
@@ -15,31 +21,49 @@ type FlowPrerequisitesGateProps = {
   isChild?: boolean;
 };
 
+// An Alert with a title and a description nudges every svg inside it down to
+// meet the title; only the leading icon should move.
+const nestedIconClass = "translate-y-0!";
+
+/**
+ * Rendered as a direct child of `Alert` (second grid column), not inside
+ * `AlertDescription`, which would underline the action links.
+ */
 function PrerequisiteChecklist({
   pendingItems,
 }: {
   pendingItems: PrerequisiteGroupState["checklist"];
 }) {
+  if (pendingItems.length === 0) return null;
+
   return (
-    <ul className="space-y-2">
+    <ul className="col-start-2 mt-2 divide-y divide-border rounded-md border bg-background text-foreground">
       {pendingItems.map((item) => (
         <li
           key={item.key}
-          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-md border border-red-200 bg-white p-3"
+          className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="flex items-start gap-2">
-            <CircleAlertIcon className="h-5 w-5 text-red-600 shrink-0" />
-            <div>
-              <p className="text-sm font-medium text-gray-900">{item.label}</p>
-              <p className="text-xs text-gray-500">{item.description}</p>
+          <div className="flex min-w-0 items-start gap-2">
+            <CircleAlertIcon
+              className={cn(
+                "mt-0.5 size-4 shrink-0 text-destructive",
+                nestedIconClass,
+              )}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{item.label}</p>
+              <p className="text-xs text-muted-foreground">
+                {item.description}
+              </p>
             </div>
           </div>
-          <Link href={item.actionHref}>
-            <Button variant="outline" size="sm" className="gap-1.5">
+          <Button asChild variant="outline" size="sm" className="shrink-0">
+            <HrefLink href={item.actionHref}>
               {item.actionLabel}
-              <ArrowRightIcon className="h-3.5 w-3.5" />
-            </Button>
-          </Link>
+              <ArrowRightIcon className={nestedIconClass} />
+            </HrefLink>
+          </Button>
         </li>
       ))}
     </ul>
@@ -57,20 +81,20 @@ export const FlowPrerequisitesGate: FC<FlowPrerequisitesGateProps> = ({
   if (ageUnknown && patientUpdateHref) {
     return (
       <Alert variant="destructive">
-        <ShieldXIcon className="h-4 w-4" />
+        <ShieldXIcon aria-hidden="true" />
         <AlertTitle>Patient date of birth required</AlertTitle>
-        <AlertDescription className="space-y-3">
-          <p>
-            The patient&apos;s date of birth is mandatory to determine PMJAY
-            eligibility requirements. Update the patient record to continue.
-          </p>
-          <Link href={patientUpdateHref}>
-            <Button variant="destructive" size="sm" className="gap-1.5">
-              Edit Patient
-              <ArrowRightIcon className="h-3.5 w-3.5" />
-            </Button>
-          </Link>
+        <AlertDescription>
+          The patient&apos;s date of birth is mandatory to determine PMJAY
+          eligibility requirements. Update the patient record to continue.
         </AlertDescription>
+        <AlertAction>
+          <Button asChild variant="outline" size="sm">
+            <HrefLink href={patientUpdateHref}>
+              Edit Patient
+              <ArrowRightIcon className={nestedIconClass} />
+            </HrefLink>
+          </Button>
+        </AlertAction>
       </Alert>
     );
   }
@@ -79,21 +103,19 @@ export const FlowPrerequisitesGate: FC<FlowPrerequisitesGateProps> = ({
 
   return (
     <Alert variant="destructive">
-      <ShieldXIcon className="h-4 w-4" />
+      <ShieldXIcon aria-hidden="true" />
       <AlertTitle>{title}</AlertTitle>
-      <AlertDescription className="space-y-3">
-        <p>
-          {description}
-          {isChild !== undefined && (
-            <>
-              {" "}
-              for this {isChild ? "child (6 years and below)" : "adult"}{" "}
-              patient.
-            </>
-          )}
-        </p>
-        <PrerequisiteChecklist pendingItems={pendingItems} />
+      <AlertDescription>
+        {description}
+        {isChild !== undefined && (
+          <>
+            {" "}
+            for this {isChild ? "child (6 years and below)" : "adult"}{" "}
+            patient.
+          </>
+        )}
       </AlertDescription>
+      <PrerequisiteChecklist pendingItems={pendingItems} />
     </Alert>
   );
 };
@@ -112,16 +134,12 @@ export const FlowPrerequisitesTimelineGate: FC<
   if (pendingItems.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-red-300 bg-red-50/50 p-5 space-y-4">
-      <div className="flex items-start gap-3">
-        <ShieldXIcon className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
-          <p className="text-sm text-gray-600">{description}</p>
-        </div>
-      </div>
+    <Alert variant="destructive">
+      <ShieldXIcon aria-hidden="true" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{description}</AlertDescription>
       <PrerequisiteChecklist pendingItems={pendingItems} />
-    </div>
+    </Alert>
   );
 };
 

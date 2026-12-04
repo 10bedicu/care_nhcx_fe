@@ -22,14 +22,14 @@ import {
   isUnspecifiedProcedureOnly,
 } from "@/lib/benefit-item-validation";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn, toast } from "@/lib/utils";
@@ -51,6 +51,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { AbhaNumber } from "@/types/abha_number";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Claim } from "@/types/claim";
 import ClaimCard from "../claim-encounter-tab/claim-card";
@@ -59,6 +60,7 @@ import CoverageEligibilityCard from "../coverage-encounter-tab/coverage-eligibil
 import { CoverageEligibilityRequest } from "@/types/coverage_eligibility";
 import { DemographicCheck } from "./demographics";
 import { EncounterStatus } from "@/types/encounter";
+import { HrefLink } from "@/lib/router";
 import { InlineAttachment } from "@/types/file_upload";
 import { Patient } from "@/types/patient";
 import { ReasonDialog } from "./reason-dialog";
@@ -73,6 +75,7 @@ function ActionButton({
   to,
   label,
   icon,
+  trailingIcon,
   variant = "default",
   size = "sm",
   onClick,
@@ -82,6 +85,7 @@ function ActionButton({
   to?: string;
   label: ReactNode;
   icon?: ReactNode;
+  trailingIcon?: ReactNode;
   variant?:
     | "default"
     | "outline"
@@ -97,7 +101,8 @@ function ActionButton({
   const inner = (
     <>
       {icon}
-      <span>{label}</span>
+      {label}
+      {trailingIcon}
     </>
   );
 
@@ -105,7 +110,7 @@ function ActionButton({
   if (to && !disabled) {
     button = (
       <Button asChild variant={variant} size={size}>
-        <a href={to}>{inner}</a>
+        <HrefLink href={to}>{inner}</HrefLink>
       </Button>
     );
   } else {
@@ -123,14 +128,12 @@ function ActionButton({
 
   if (disabled && tooltip) {
     return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex">{button}</span>
-          </TooltipTrigger>
-          <TooltipContent>{tooltip}</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex">{button}</span>
+        </TooltipTrigger>
+        <TooltipContent>{tooltip}</TooltipContent>
+      </Tooltip>
     );
   }
 
@@ -149,8 +152,8 @@ interface MenuItem {
 
 function PendingResponseBanner({ message }: { message: string }) {
   return (
-    <Alert className="border-yellow-300 bg-yellow-50 text-yellow-800">
-      <ClockIcon className="text-yellow-600 animate-pulse" />
+    <Alert variant="warning">
+      <ClockIcon className="motion-safe:animate-pulse" aria-hidden="true" />
       <AlertTitle>Waiting for payer response</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
@@ -159,8 +162,8 @@ function PendingResponseBanner({ message }: { message: string }) {
 
 function ResponseErrorBanner({ message }: { message: string }) {
   return (
-    <Alert className="border-red-300 bg-red-50 text-red-800">
-      <XCircleIcon className="text-red-600" />
+    <Alert variant="destructive">
+      <XCircleIcon aria-hidden="true" />
       <AlertTitle>Payer returned an error</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
@@ -169,27 +172,25 @@ function ResponseErrorBanner({ message }: { message: string }) {
 
 function DemographicMismatchBanner({ checks }: { checks: DemographicCheck[] }) {
   return (
-    <Alert className="border-red-300 bg-red-50 text-red-800">
-      <BanIcon className="h-4 w-4 text-red-600" />
+    <Alert variant="destructive">
+      <BanIcon aria-hidden="true" />
       <AlertTitle>Demographic verification failed</AlertTitle>
-      <AlertDescription className="space-y-2">
-        <p>
-          The patient's details on record do not match what the payer returned.
-          Resolve the mismatch before proceeding with pre-authorisation or
-          claims.
-        </p>
-        <div className="divide-y rounded-md border border-red-200 bg-white/60 text-sm">
+      <AlertDescription>
+        The patient's details on record do not match what the payer returned.
+        Resolve the mismatch before proceeding with pre-authorisation or
+        claims.
+        <div className="mt-2 divide-y divide-border rounded-md border bg-background text-foreground">
           {checks.map((check) => (
             <div
               key={check.label}
-              className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 px-3 py-1.5"
+              className="flex flex-col gap-0.5 px-3 py-2 sm:grid sm:grid-cols-[8rem_1fr_1fr] sm:items-center sm:gap-2"
             >
-              <span className="font-medium">{check.label}</span>
-              <span className="text-xs">
+              <span className="text-sm font-medium">{check.label}</span>
+              <span className="min-w-0 text-xs wrap-anywhere">
                 <span className="text-muted-foreground">Record: </span>
                 {check.expected}
               </span>
-              <span className="text-xs">
+              <span className="min-w-0 text-xs wrap-anywhere">
                 <span className="text-muted-foreground">Payer: </span>
                 {check.received}
               </span>
@@ -202,80 +203,75 @@ function DemographicMismatchBanner({ checks }: { checks: DemographicCheck[] }) {
 }
 
 function MoreActionsMenu({ items }: { items: MenuItem[] }) {
-  const [open, setOpen] = useState(false);
   if (items.length === 0) return null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" aria-label="More actions">
-          <MoreHorizontalIcon className="h-4 w-4" />
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon-sm" aria-label="More actions">
+          <MoreHorizontalIcon />
         </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-1">
-        <div className="flex flex-col">
-          {items.map((item, idx) => {
-            const className = cn(
-              "flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-gray-100 cursor-pointer text-left",
-              item.destructive && "text-destructive hover:bg-destructive/10",
-              item.disabled &&
-                "pointer-events-none cursor-not-allowed opacity-50 hover:bg-transparent",
-            );
-            const inner = (
-              <>
-                {item.icon}
-                <span>{item.label}</span>
-              </>
-            );
-            if (item.disabled) {
-              const disabledItem = (
-                <span className={className} aria-disabled="true">
-                  {inner}
-                </span>
-              );
-              if (!item.tooltip) {
-                return <div key={idx}>{disabledItem}</div>;
-              }
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {items.map((item, idx) => {
+          const variant = item.destructive ? "destructive" : "default";
+          if (item.disabled) {
+            if (!item.tooltip) {
               return (
-                <TooltipProvider key={idx}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <div className="w-full">{disabledItem}</div>
-                    </TooltipTrigger>
-                    <TooltipContent>{item.tooltip}</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
+                <DropdownMenuItem key={idx} variant={variant} disabled>
+                  {item.icon}
+                  {item.label}
+                </DropdownMenuItem>
               );
             }
-            if (item.to) {
-              return (
-                <a
-                  key={idx}
-                  href={item.to}
-                  className={className}
-                  onClick={() => setOpen(false)}
-                >
-                  {inner}
-                </a>
-              );
-            }
+            // A disabled item cannot be hovered for a tooltip, so the reason
+            // is a second line; only the action itself is dimmed.
             return (
-              <button
+              <DropdownMenuItem
                 key={idx}
-                type="button"
-                className={className}
-                onClick={() => {
-                  setOpen(false);
-                  item.onClick?.();
-                }}
+                variant={variant}
+                disabled
+                className="flex-col items-start gap-0.5 data-disabled:opacity-100"
               >
-                {inner}
-              </button>
+                <span className="flex items-center gap-2 opacity-50">
+                  {item.icon}
+                  {item.label}
+                </span>
+                <span
+                  className={cn(
+                    "max-w-56 text-xs text-muted-foreground",
+                    // lines the reason up with the label, past the icon
+                    !!item.icon && "pl-6",
+                  )}
+                >
+                  {item.tooltip}
+                </span>
+              </DropdownMenuItem>
             );
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
+          }
+          if (item.to) {
+            return (
+              <DropdownMenuItem key={idx} variant={variant} asChild>
+                <HrefLink href={item.to}>
+                  {item.icon}
+                  {item.label}
+                </HrefLink>
+              </DropdownMenuItem>
+            );
+          }
+          return (
+            <DropdownMenuItem
+              key={idx}
+              variant={variant}
+              onClick={() => item.onClick?.()}
+            >
+              {item.icon}
+              {item.label}
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -381,8 +377,8 @@ export const CoverageEligibilityTimelineCard: FC<
     validationOutcome?.kind === "no-balance"
   ) {
     headerBanner = (
-      <Alert className="border-red-300 bg-red-50 text-red-800">
-        <BanIcon className="h-4 w-4 text-red-600" />
+      <Alert variant="destructive">
+        <BanIcon aria-hidden="true" />
         <AlertTitle>Hard stop</AlertTitle>
         <AlertDescription>{validationOutcome.message}</AlertDescription>
       </Alert>
@@ -406,7 +402,7 @@ export const CoverageEligibilityTimelineCard: FC<
           <ActionButton
             to={`coverages/new?purpose=auth-requirements&coverage_eligibility=${request.id}`}
             label="Check Auth Requirements"
-            icon={<ShieldAlertIcon className="h-4 w-4" />}
+            icon={<ShieldAlertIcon />}
           />
         );
       } else if (validationOutcome?.kind === "pending") {
@@ -425,7 +421,7 @@ export const CoverageEligibilityTimelineCard: FC<
               label={
                 submitMutation.isPending ? "Submitting…" : "Submit to Payer"
               }
-              icon={<SendIcon className="h-4 w-4" />}
+              icon={<SendIcon />}
               onClick={() => submitMutation.mutate(request.id)}
               disabled={submitMutation.isPending}
             />
@@ -462,7 +458,7 @@ export const CoverageEligibilityTimelineCard: FC<
             <ActionButton
               to={`coverages/new?purpose=auth-requirements&coverage_eligibility=${request.id}`}
               label="Add more items"
-              icon={<PlusCircleIcon className="h-4 w-4" />}
+              icon={<PlusCircleIcon />}
               variant="outline"
             />
             <ActionButton
@@ -475,7 +471,7 @@ export const CoverageEligibilityTimelineCard: FC<
                 }),
               })}
               label="Start Pre-Authorization"
-              icon={<ArrowRightIcon className="h-4 w-4" />}
+              trailingIcon={<ArrowRightIcon />}
             />
           </>
         );
@@ -625,7 +621,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
     isCurrent && isPreauth && outcome !== "cancelled"
       ? {
           label: "Cancel Pre-Authorization",
-          icon: <BanIcon className="h-4 w-4" />,
+          icon: <BanIcon />,
           onClick: () => setCancelOpen(true),
           destructive: true,
           disabled: preauthCancelDisabled,
@@ -644,13 +640,13 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
       if (!isUnspecifiedOnly) {
         preauthResponseExtras.push({
           label: "Update Items as Enhancement",
-          icon: <PlusCircleIcon className="h-4 w-4" />,
+          icon: <PlusCircleIcon />,
           to: `coverages/new?purpose=auth-requirements${enhancementModeParam}${ceQueryParam}`,
         });
       }
       preauthResponseExtras.push({
         label: "Update Items as Resubmit",
-        icon: <PlusCircleIcon className="h-4 w-4" />,
+        icon: <PlusCircleIcon />,
         to: `coverages/new?purpose=auth-requirements&mode=resubmit${ceQueryParam}`,
       });
     }
@@ -669,7 +665,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
             ? "Submit Pre-Authorization"
             : "Submit Claim"
       }
-      icon={<SendIcon className="h-4 w-4" />}
+      icon={<SendIcon />}
       onClick={() => submitMutation.mutate(claim.id)}
       disabled={submitMutation.isPending}
     />
@@ -683,7 +679,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
             key="raise-auth-requirements"
             to={`coverages/new?purpose=auth-requirements${ceQueryParam}`}
             label="Raise new Auth Requirements"
-            icon={<ShieldAlertIcon className="h-4 w-4" />}
+            icon={<ShieldAlertIcon />}
             variant="outline"
           />,
           <ActionButton
@@ -693,7 +689,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
               coverageEligibilityId: latestCoverageEligibilityId,
             })}
             label="Raise new Pre-Authorization"
-            icon={<PlusCircleIcon className="h-4 w-4" />}
+            icon={<PlusCircleIcon />}
           />,
         ];
       }
@@ -730,7 +726,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
             ...claimRedirectParams,
           })}
           label="Retry Again"
-          icon={<RotateCwIcon className="h-4 w-4" />}
+          icon={<RotateCwIcon />}
         />,
       ];
       if (isPreauth) {
@@ -749,7 +745,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
                 ...claimRedirectParams,
               })}
               label="Proceed to Claim"
-              icon={<ArrowRightIcon className="h-4 w-4" />}
+              trailingIcon={<ArrowRightIcon />}
               disabled={!patientDischarged}
               tooltip="The patient must be discharged before a claim can be raised."
             />,
@@ -760,7 +756,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
               : [
                   {
                     label: `Update ${useLabel}`,
-                    icon: <PlusCircleIcon className="h-4 w-4" />,
+                    icon: <PlusCircleIcon />,
                     to: buildClaimNewUrl({
                       use: "preauthorization",
                       coverageEligibilityId: latestCoverageEligibilityId,
@@ -780,7 +776,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
                 ...claimRedirectParams,
               })}
               label={outcome === "queried" ? "Respond to Query" : "Resubmit"}
-              icon={<RotateCwIcon className="h-4 w-4" />}
+              icon={<RotateCwIcon />}
             />,
           ];
           extraMenuItems = [...preauthResponseExtras];
@@ -793,13 +789,10 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
       } else if (isClaim) {
         if (outcome === "approved") {
           primaryActions = [
-            <span
-              key="approved"
-              className="inline-flex items-center gap-1.5 rounded-md bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700 border border-green-200"
-            >
-              <CheckCircle2Icon className="h-3.5 w-3.5" />
+            <Badge key="approved" variant="green" size="lg">
+              <CheckCircle2Icon aria-hidden="true" />
               Claim Approved
-            </span>,
+            </Badge>,
           ];
         } else if (outcome === "partially-approved" || outcome === "rejected") {
           if (shouldOfferDispute(claim)) {
@@ -807,7 +800,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
               <ActionButton
                 key="dispute"
                 label="Dispute"
-                icon={<AlertCircleIcon className="h-4 w-4" />}
+                icon={<AlertCircleIcon />}
                 onClick={() => setDisputeOpen(true)}
                 variant="outline"
                 disabled={hasReprocessRequest}
@@ -829,7 +822,7 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
                 ...claimRedirectParams,
               })}
               label="Respond to Query"
-              icon={<RotateCwIcon className="h-4 w-4" />}
+              icon={<RotateCwIcon />}
             />,
           ];
         } else {
@@ -844,10 +837,8 @@ export const ClaimTimelineCard: FC<ClaimTimelineCardProps> = ({
 
   const footerActions = (
     <>
-      {primaryActions.map((node, i) => (
-        <span key={i}>{node}</span>
-      ))}
       {extraMenuItems.length > 0 && <MoreActionsMenu items={extraMenuItems} />}
+      {primaryActions}
     </>
   );
 

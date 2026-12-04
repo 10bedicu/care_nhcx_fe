@@ -1,5 +1,17 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ArrowRightIcon, RefreshCwIcon, ShieldCheckIcon } from "lucide-react";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
+import {
+  ArrowRightIcon,
+  BanIcon,
+  ClipboardListIcon,
+  RefreshCwIcon,
+  ShieldCheckIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import {
   ClaimTimelineCard,
   CoverageEligibilityTimelineCard,
@@ -30,12 +42,15 @@ import { WalletBalanceCard } from "./wallet-balance-card";
 import { Button } from "@/components/ui/button";
 import { Condition, ConditionCategory } from "@/types/condition";
 import { CyclicalConsentPanel } from "./cyclical-consent-panel";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Encounter } from "@/types/encounter";
 import { FC } from "react";
 import { GlobalStoreProvider } from "@/hooks/use-global-store";
-import { Link } from "raviger";
+import { HrefLink } from "@/lib/router";
+import { NhcxScope } from "@/components/nhcx-scope";
 import { Patient } from "@/types/patient";
 import { apis } from "@/apis";
+import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -241,217 +256,234 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
   });
 
   return (
-    <GlobalStoreProvider
-      initialStore={{
-        encounter,
-        patient,
-      }}
-    >
-      <div className="min-h-screen bg-gray-50 p-6 space-y-6">
-        {isLoadingPrereqs && <EncounterPrereqsSkeleton />}
+    <NhcxScope>
+      <GlobalStoreProvider
+        initialStore={{
+          encounter,
+          patient,
+        }}
+      >
+        <div className="flex flex-col gap-4 py-4">
+          {isLoadingPrereqs && <EncounterPrereqsSkeleton />}
 
-        {!isLoadingPrereqs && !hasHealthFacility && (
-          <Alert variant="warning">
-            <AlertTitle>Health Facility Required</AlertTitle>
-            <AlertDescription className="space-y-3">
-              <p>
+          {!isLoadingPrereqs && !hasHealthFacility && (
+            <Alert variant="warning">
+              <TriangleAlertIcon aria-hidden="true" />
+              <AlertTitle>Health Facility Required</AlertTitle>
+              <AlertDescription>
                 No health facility is linked to this facility. Please go to
                 Settings → General to link a health facility before proceeding.
-              </p>
-              <Link
-                href={`/facility/${encounter?.facility.id}/settings/general`}
-              >
-                <Button variant="outline" size="sm">
-                  Go to Settings
+              </AlertDescription>
+              <AlertAction>
+                <Button asChild variant="outline" size="sm">
+                  <HrefLink
+                    href={`/facility/${encounter?.facility.id}/settings/general`}
+                  >
+                    Go to Settings
+                  </HrefLink>
                 </Button>
-              </Link>
-            </AlertDescription>
-          </Alert>
-        )}
+              </AlertAction>
+            </Alert>
+          )}
 
-        {!isLoadingPrereqs && hasHealthFacility && !hasProvider && (
-          <Alert variant="warning">
-            <AlertTitle>NHCX Provider Required</AlertTitle>
-            <AlertDescription className="space-y-3">
-              <p>
+          {!isLoadingPrereqs && hasHealthFacility && !hasProvider && (
+            <Alert variant="warning">
+              <TriangleAlertIcon aria-hidden="true" />
+              <AlertTitle>NHCX Provider Required</AlertTitle>
+              <AlertDescription>
                 No NHCX provider is configured for this facility. Please go to
-                Settings → General to create an NHCX provider before proceeding.
-              </p>
-              <Link
-                href={`/facility/${encounter?.facility.id}/settings/general`}
-              >
-                <Button variant="outline" size="sm">
-                  Go to Settings
+                Settings → General to create an NHCX provider before
+                proceeding.
+              </AlertDescription>
+              <AlertAction>
+                <Button asChild variant="outline" size="sm">
+                  <HrefLink
+                    href={`/facility/${encounter?.facility.id}/settings/general`}
+                  >
+                    Go to Settings
+                  </HrefLink>
                 </Button>
-              </Link>
-            </AlertDescription>
-          </Alert>
-        )}
+              </AlertAction>
+            </Alert>
+          )}
 
-        {!isLoadingPrereqs && hasHealthFacility && hasProvider && (
-          <>
-            <div className="flex justify-between items-start gap-4">
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900">
-                  Insurance Claim Flow
-                </h1>
-                <p className="text-sm text-gray-500">
-                  Step-by-step coverage validation, pre-authorization and claim
-                  submission for this encounter.
-                </p>
+          {!isLoadingPrereqs && hasHealthFacility && hasProvider && (
+            <>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  {/* The host already titles the tab; this is a section heading. */}
+                  <h3 className="text-lg font-semibold">
+                    Insurance Claim Flow
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Step-by-step coverage validation, pre-authorization and
+                    claim submission for this encounter.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                >
+                  <RefreshCwIcon
+                    className={cn(isRefreshing && "animate-spin")}
+                    aria-hidden="true"
+                  />
+                  Refresh
+                </Button>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-2 shrink-0"
-                onClick={handleRefresh}
-                disabled={isRefreshing}
-              >
-                <RefreshCwIcon
-                  className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+
+              {latestValidationForWallet && (
+                <WalletBalanceCard
+                  request={latestValidationForWallet}
+                  encounterId={encounter.id}
                 />
-                Refresh
-              </Button>
-            </div>
+              )}
 
-            {latestValidationForWallet && (
-              <WalletBalanceCard
-                request={latestValidationForWallet}
-                encounterId={encounter.id}
-              />
-            )}
-
-            {showClinicalDetailsWarning && (
-              <Alert variant="warning">
-                <AlertTitle>Clinical Details Required</AlertTitle>
-                <AlertDescription className="space-y-3">
-                  <p>
+              {showClinicalDetailsWarning && (
+                <Alert variant="warning">
+                  <TriangleAlertIcon aria-hidden="true" />
+                  <AlertTitle>Clinical Details Required</AlertTitle>
+                  <AlertDescription>
                     {!hasDiagnosis && !hasCareTeam
                       ? "This encounter is missing a diagnosis and a care team. Add both before raising a pre-authorisation or claim."
                       : !hasDiagnosis
                         ? "This encounter is missing a diagnosis. Add one before raising a pre-authorisation or claim."
                         : "This encounter is missing a care team. Add one before raising a pre-authorisation or claim."}
-                  </p>
-                  <Link
-                    href={`/facility/${encounter?.facility.id}/patient/${patient?.id}/encounter/${encounter?.id}/updates`}
-                  >
-                    <Button variant="outline" size="sm">
-                      Update Encounter
+                  </AlertDescription>
+                  <AlertAction>
+                    <Button asChild variant="outline" size="sm">
+                      <HrefLink
+                        href={`/facility/${encounter?.facility.id}/patient/${patient?.id}/encounter/${encounter?.id}/updates`}
+                      >
+                        Update Encounter
+                      </HrefLink>
                     </Button>
-                  </Link>
-                </AlertDescription>
-              </Alert>
-            )}
-            {beforeCeValidation.isLoading && <TimelineSkeleton count={2} />}
-
-            {!beforeCeValidation.isLoading &&
-              !beforeCeValidation.isSatisfied && (
-                <FlowPrerequisitesGate
-                  title="PMJAY requirements not met"
-                  description="The following details are mandatory before coverage eligibility validation can be started for this"
-                  state={beforeCeValidation}
-                  ageUnknown={flowPrerequisites.ageUnknown}
-                  patientUpdateHref={flowPrerequisites.patientUpdateHref}
-                  isChild={flowPrerequisites.isChild}
-                />
+                  </AlertAction>
+                </Alert>
               )}
+              {beforeCeValidation.isLoading && <TimelineSkeleton count={2} />}
 
-            {beforeCeValidation.isSatisfied && (
-              <>
-                {!isLoadingTimeline &&
-                  linkedCyclePreAuth &&
-                  !hasSubmittedCycleClaim && (
-                    <CyclicalConsentPanel
-                      encounter={encounter}
-                      patient={patient}
-                      preAuth={linkedCyclePreAuth}
-                    />
-                  )}
-                {!isLoadingTimeline && showInitialCTA && (
-                  <div className="rounded-lg border border-primary/30 bg-gradient-to-br from-primary/5 to-primary/10 p-6 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-full bg-primary/10 p-2.5">
-                        <ShieldCheckIcon className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <h2 className="text-base font-semibold text-gray-900">
-                          Start with a Coverage Balance Check
-                        </h2>
-                        <p className="text-sm text-gray-600 mt-0.5">
-                          Confirm the patient’s policy is active and has wallet
-                          balance before checking what is needed for
-                          pre-authorisation.
-                        </p>
-                      </div>
-                    </div>
-                    <Link href="coverages/new?purpose=validation">
-                      <Button size="lg" className="gap-2">
-                        Check Coverage Balance
-                        <ArrowRightIcon className="h-4 w-4" />
-                      </Button>
-                    </Link>
-                  </div>
+              {!beforeCeValidation.isLoading &&
+                !beforeCeValidation.isSatisfied && (
+                  <FlowPrerequisitesGate
+                    title="PMJAY requirements not met"
+                    description="The following details are mandatory before coverage eligibility validation can be started for this"
+                    state={beforeCeValidation}
+                    ageUnknown={flowPrerequisites.ageUnknown}
+                    patientUpdateHref={flowPrerequisites.patientUpdateHref}
+                    isChild={flowPrerequisites.isChild}
+                  />
                 )}
 
-                {!isLoadingTimeline && isHardStop && (
-                  <Alert className="border-red-300 bg-red-50 text-red-800">
-                    <AlertTitle>Flow blocked</AlertTitle>
-                    <AlertDescription className="space-y-3">
-                      <p>
+              {beforeCeValidation.isSatisfied && (
+                <>
+                  {!isLoadingTimeline &&
+                    linkedCyclePreAuth &&
+                    !hasSubmittedCycleClaim && (
+                      <CyclicalConsentPanel
+                        encounter={encounter}
+                        patient={patient}
+                        preAuth={linkedCyclePreAuth}
+                      />
+                    )}
+                  {!isLoadingTimeline && showInitialCTA && (
+                    <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                          <ShieldCheckIcon
+                            className="size-5"
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <h3 className="text-base font-semibold">
+                            Start with a Coverage Balance Check
+                          </h3>
+                          <p className="text-sm text-muted-foreground">
+                            Confirm the patient’s policy is active and has
+                            wallet balance before checking what is needed for
+                            pre-authorisation.
+                          </p>
+                        </div>
+                      </div>
+                      <Button asChild className="shrink-0">
+                        <HrefLink href="coverages/new?purpose=validation">
+                          Check Coverage Balance
+                          <ArrowRightIcon />
+                        </HrefLink>
+                      </Button>
+                    </div>
+                  )}
+
+                  {!isLoadingTimeline && isHardStop && (
+                    <Alert variant="destructive">
+                      <BanIcon aria-hidden="true" />
+                      <AlertTitle>Flow blocked</AlertTitle>
+                      <AlertDescription>
                         {validationOutcome?.kind === "policy-inactive"
                           ? "The patient’s policy is inactive."
                           : "The patient’s wallet balance is exhausted."}{" "}
                         No further authorisation or claim actions can be taken
                         on this encounter.
-                      </p>
-                      <div>
-                        <Link href="coverages/new?purpose=validation">
-                          <Button variant="outline" size="sm">
+                      </AlertDescription>
+                      <AlertAction>
+                        <Button asChild variant="outline" size="sm">
+                          <HrefLink href="coverages/new?purpose=validation">
                             Re-check Coverage Balance
-                          </Button>
-                        </Link>
-                      </div>
-                    </AlertDescription>
-                  </Alert>
-                )}
+                          </HrefLink>
+                        </Button>
+                      </AlertAction>
+                    </Alert>
+                  )}
 
-                {!isLoadingTimeline && !isHardStop && demographicMismatch && (
-                  <Alert className="border-red-300 bg-red-50 text-red-800">
-                    <AlertTitle>Flow blocked: demographic mismatch</AlertTitle>
-                    <AlertDescription className="space-y-3">
-                      <p>
+                  {!isLoadingTimeline && !isHardStop && demographicMismatch && (
+                    <Alert variant="destructive">
+                      <BanIcon aria-hidden="true" />
+                      <AlertTitle>
+                        Flow blocked: demographic mismatch
+                      </AlertTitle>
+                      <AlertDescription>
                         The patient’s details do not match the records returned
                         by the payer. Correct the patient’s details so they
                         match, then re-run the coverage check before proceeding
                         with pre-authorisation or claims.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
+                      </AlertDescription>
+                      <AlertAction>
                         {flowPrerequisites.patientUpdateHref && (
-                          <Link href={flowPrerequisites.patientUpdateHref}>
-                            <Button variant="outline" size="sm">
+                          <Button asChild variant="outline" size="sm">
+                            <HrefLink
+                              href={flowPrerequisites.patientUpdateHref}
+                            >
                               Update Patient Details
-                            </Button>
-                          </Link>
-                        )}
-                        <Link href="coverages/new?purpose=validation">
-                          <Button variant="outline" size="sm">
-                            Re-check Coverage Balance
+                            </HrefLink>
                           </Button>
-                        </Link>
-                      </div>
-                    </AlertDescription>
-                  </Alert>
-                )}
+                        )}
+                        <Button asChild variant="outline" size="sm">
+                          <HrefLink href="coverages/new?purpose=validation">
+                            Re-check Coverage Balance
+                          </HrefLink>
+                        </Button>
+                      </AlertAction>
+                    </Alert>
+                  )}
 
-                <div className="space-y-4">
                   {isLoadingTimeline && <TimelineSkeleton count={3} />}
 
                   {!isLoadingTimeline &&
                     timeline.length === 0 &&
                     !showInitialCTA && (
-                      <div className="text-center py-8 text-gray-500">
-                        No activity yet.
-                      </div>
+                      <EmptyState
+                        className="py-12"
+                        icon={
+                          <ClipboardListIcon
+                            className="size-6 text-primary"
+                            aria-hidden="true"
+                          />
+                        }
+                        title="No activity yet."
+                      />
                     )}
 
                   {timeline.map((entry) => {
@@ -501,13 +533,13 @@ const NhcxEncounterTab: FC<EncounterTabProps> = ({ encounter, patient }) => {
                       />
                     );
                   })}
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </div>
-    </GlobalStoreProvider>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </GlobalStoreProvider>
+    </NhcxScope>
   );
 };
 

@@ -1,11 +1,11 @@
 import {
   AlertCircleIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
-  CircleMinusIcon,
+  FileIcon,
+  LockIcon,
   PaperclipIcon,
   PlusIcon,
-  ShoppingBasketIcon,
+  TrashIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -14,7 +14,11 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card";
-import { FileIcon, TrashIcon } from "lucide-react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   FormCardErrorFooter,
   SectionErrorMessage,
@@ -24,6 +28,7 @@ import {
 } from "@/components/common/form-card-error";
 import {
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -48,17 +53,23 @@ import {
   hasSectionValidationIssue,
   syncVirtualFormErrorFromForm,
 } from "@/lib/form-card-validation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 
 import Autocomplete from "../ui/autocomplete";
+import { Chip } from "@/components/common/chip";
 import { Badge } from "../ui/badge";
 import BenefitSearchSelect from "../common/benefit-search-select";
 import { Button } from "../ui/button";
 import { Coding } from "@/types/base";
 import { InlineLoading } from "@/components/common/loading-spinner";
 import { Input } from "../ui/input";
-import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import ValuesetSelect from "../common/valueset-select";
 import { apis } from "@/apis";
@@ -335,12 +346,9 @@ export function CoverageEligibilityRequestItemSection({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center space-x-3 mb-6">
-        <div className="p-2 bg-primary/10 rounded-lg">
-          <ShoppingBasketIcon className="w-5 h-5 text-primary" />
-        </div>
-        <div>
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-lg font-semibold">
             Add coverage eligibility request items
           </h3>
@@ -351,12 +359,12 @@ export function CoverageEligibilityRequestItemSection({
       </div>
 
       {focalPolicy?.sno && isPlanLoading && (
-        <div className="rounded-lg border border-dashed bg-muted/30 px-4 py-3">
+        <div className="rounded-md border border-dashed bg-muted/50 px-4 py-3">
           <InlineLoading label="Loading insurance plan details for procedure search…" />
         </div>
       )}
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-3">
         {fields.map((row, index) => {
           const conditionErrors = form.watch(`item.${index}._condition_errors`);
           const mandatoryDiagnosisError = form.watch(
@@ -383,23 +391,22 @@ export function CoverageEligibilityRequestItemSection({
           return (
             <Card
               key={row.id}
-              className={cn(
-                hasAnyError && "overflow-hidden border-red-500",
-                isLocked && "border-emerald-200",
-              )}
+              className={cn(hasAnyError && cardErrorBorderClass)}
             >
               {isLocked && (
-                <div className="flex flex-wrap items-center gap-2 px-6 pt-4">
-                  <Badge className="bg-green-100 text-green-700 border border-green-200">
-                    Approved
-                  </Badge>
-                  <span className="text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-2 border-b px-6 py-3">
+                  <Badge variant="green">Approved</Badge>
+                  <span className="flex min-w-0 items-start gap-1 text-xs text-muted-foreground">
+                    <LockIcon
+                      className="mt-0.5 size-3 shrink-0"
+                      aria-hidden="true"
+                    />
                     Approved in the pre-authorization, this item can&apos;t be
                     edited or removed.
                   </span>
                 </div>
               )}
-              <CardHeader>
+              <CardHeader className="flex-row items-start gap-2">
                 <FormField
                   key={`product-${row.id}`}
                   control={form.control}
@@ -407,13 +414,11 @@ export function CoverageEligibilityRequestItemSection({
                   render={({ field }) => {
                     const isProductLocked = !!field.value?.code;
                     return (
-                      <div className="flex justify-between items-center gap-2">
-                        <FormItem className="space-y-1.5 w-full">
+                      <>
+                        <FormItem className="min-w-0 flex-1">
                           <FormLabel>
                             Product or Service
-                            <span className="text-red-500 text-sm ml-0.5">
-                              *
-                            </span>
+                            <span className="-ml-1 text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
                             <BenefitSearchSelect
@@ -450,39 +455,39 @@ export function CoverageEligibilityRequestItemSection({
                             />
                           </FormControl>
                           {isProductLocked && (
-                            <p className="text-xs text-muted-foreground">
+                            <FormDescription>
                               {isImplantItem
                                 ? "Auto-added implant. Manage it from the originating item."
                                 : isLocked
                                   ? "Approved in the pre-authorisation. This item can't be edited or removed."
                                   : "Product is locked. Remove this item and add a new one to change it."}
-                            </p>
+                            </FormDescription>
                           )}
                           <FormMessage />
                         </FormItem>
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
+                          size="icon-sm"
+                          aria-label="Remove item"
                           onClick={() => {
                             removeItemAndImplants(index);
                           }}
                           className={cn(
-                            "mt-6",
                             (isImplantItem || isLocked) && "hidden",
                           )}
                           disabled={isLocked}
                         >
-                          <CircleMinusIcon className="h-6 w-6 text-danger-500" />
+                          <TrashIcon className="text-destructive" />
                         </Button>
-                      </div>
+                      </>
                     );
                   }}
                 />
               </CardHeader>
               <CardContent
                 className={cn(
-                  "space-y-4",
+                  "flex flex-col gap-4",
                   isLocked && "pointer-events-none select-none",
                 )}
               >
@@ -494,10 +499,10 @@ export function CoverageEligibilityRequestItemSection({
                       form.watch(`item.${index}.product_or_service`)?.code,
                     );
                     return (
-                      <FormItem className="space-y-1.5">
+                      <FormItem>
                         <FormLabel>
                           Category
-                          <span className="text-red-500 text-sm ml-0.5">*</span>
+                          <span className="-ml-1 text-destructive">*</span>
                         </FormLabel>
                         <FormControl>
                           <ValuesetSelect
@@ -513,9 +518,9 @@ export function CoverageEligibilityRequestItemSection({
                           />
                         </FormControl>
                         {hasProduct && (
-                          <p className="text-xs text-muted-foreground">
+                          <FormDescription>
                             Auto-set from selected benefit
-                          </p>
+                          </FormDescription>
                         )}
                         <FormMessage />
                       </FormItem>
@@ -534,18 +539,26 @@ export function CoverageEligibilityRequestItemSection({
                   }
                 />
 
-                <AddDiagnosisSection form={form} index={index} />
-                <AddSupportingInfoSection form={form} index={index} />
+                <AddDiagnosisSection
+                  form={form}
+                  index={index}
+                  disabled={isLocked}
+                />
+                <AddSupportingInfoSection
+                  form={form}
+                  index={index}
+                  disabled={isLocked}
+                />
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <FormField
                     control={form.control}
                     name={`item.${index}.quantity.value`}
                     render={({ field }) => (
-                      <FormItem className="space-y-1.5">
+                      <FormItem>
                         <FormLabel>
                           Quantity Value
-                          <span className="text-red-500 text-sm ml-0.5">*</span>
+                          <span className="-ml-1 text-destructive">*</span>
                         </FormLabel>
                         <FormControl>
                           <Input
@@ -570,7 +583,7 @@ export function CoverageEligibilityRequestItemSection({
                     control={form.control}
                     name={`item.${index}.quantity.unit`}
                     render={({ field }) => (
-                      <FormItem className="space-y-1.5">
+                      <FormItem>
                         <FormLabel>Quantity Unit</FormLabel>
                         <FormControl>
                           <ValuesetSelect
@@ -602,29 +615,19 @@ export function CoverageEligibilityRequestItemSection({
                 />
               </CardContent>
               {hasAnyError && (
-                <CardFooter className="rounded-b-xl px-6 py-3 border-t border-red-200 bg-red-50 flex-col items-start gap-2">
+                <CardFooter className="flex-col items-start gap-2 border-t border-destructive/30 bg-destructive/10 px-6 py-3 text-sm text-destructive">
                   {mandatoryDiagnosisError && (
-                    <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                      <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                      {mandatoryDiagnosisError}
-                    </div>
+                    <ItemErrorLine>{mandatoryDiagnosisError}</ItemErrorLine>
                   )}
                   {mandatorySupportingInfoError && (
-                    <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                      <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                      {mandatorySupportingInfoError}
-                    </div>
+                    <ItemErrorLine>{mandatorySupportingInfoError}</ItemErrorLine>
                   )}
                   {conditionErrors &&
-                    conditionErrors.split(" • ").map((err, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center gap-2 text-sm font-medium text-red-600"
-                      >
-                        <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                        {err}
-                      </div>
-                    ))}
+                    conditionErrors
+                      .split(" • ")
+                      .map((err, i) => (
+                        <ItemErrorLine key={i}>{err}</ItemErrorLine>
+                      ))}
                 </CardFooter>
               )}
             </Card>
@@ -636,12 +639,12 @@ export function CoverageEligibilityRequestItemSection({
           name="item"
           render={() => (
             <FormItem>
-              <FormLabel />
               <FormControl>
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full"
+                  size="sm"
+                  className="justify-self-start"
                   onClick={() => {
                     const existingSupportingInfo =
                       form.getValues("supporting_info") ?? [];
@@ -660,7 +663,7 @@ export function CoverageEligibilityRequestItemSection({
                     void form.trigger("item");
                   }}
                 >
-                  <PlusIcon className="w-5 h-5" />
+                  <PlusIcon />
                   Add Item
                 </Button>
               </FormControl>
@@ -669,6 +672,15 @@ export function CoverageEligibilityRequestItemSection({
           )}
         />
       </div>
+    </section>
+  );
+}
+
+function ItemErrorLine({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2">
+      <AlertCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 wrap-anywhere">{children}</span>
     </div>
   );
 }
@@ -745,15 +757,15 @@ function ModifierField({
       control={form.control}
       name={`item.${index}.modifier`}
       render={({ field }) => (
-        <FormItem className="space-y-1.5">
+        <FormItem>
           <FormLabel>
             Modifier
             {isModifierRequired(benefitDetail) && (
-              <span className="text-red-500 text-sm ml-0.5">*</span>
+              <span className="-ml-1 text-destructive">*</span>
             )}
           </FormLabel>
           <FormControl>
-            <div className="grid gap-4">
+            <div className="flex flex-col gap-3">
               <Autocomplete
                 options={qualifiers.map((q) => ({
                   label: q.display ? `${q.code} – ${q.display}` : q.code,
@@ -798,45 +810,43 @@ function ModifierField({
                     : "No qualifiers available"
                 }
               />
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 empty:hidden">
                 {(field.value ?? [])
                   .filter(
                     (code) => qualifierTypeByCode.get(code.code) !== "implant",
                   )
                   .map((code) => (
-                    <Badge key={code.code} className="flex gap-2">
+                    <Chip
+                      key={code.code}
+                      onClose={() => {
+                        form.setValue(
+                          `item.${index}.modifier`,
+                          (field.value ?? []).filter(
+                            (c) => c.code !== code.code,
+                          ),
+                          { shouldValidate: true, shouldDirty: true },
+                        );
+                      }}
+                    >
                       <span className="font-mono">{code.code}</span>
                       {code.display && (
                         <span className="opacity-80"> – {code.display}</span>
                       )}
-                      <XIcon
-                        className="w-4 h-4 cursor-pointer"
-                        onClick={() => {
-                          form.setValue(
-                            `item.${index}.modifier`,
-                            (field.value ?? []).filter(
-                              (c) => c.code !== code.code,
-                            ),
-                            { shouldValidate: true, shouldDirty: true },
-                          );
-                        }}
-                      />
-                    </Badge>
+                    </Chip>
                   ))}
                 {linkedImplants.map((implant) => (
-                  <Badge key={implant.code} className="flex gap-2">
+                  <Chip
+                    key={implant.code}
+                    onClose={() => {
+                      if (parentSequence == null) return;
+                      onImplantRemove?.(parentSequence, implant.code);
+                    }}
+                  >
                     <span className="font-mono">{implant.code}</span>
                     {implant.display && (
                       <span className="opacity-80"> – {implant.display}</span>
                     )}
-                    <XIcon
-                      className="w-4 h-4 cursor-pointer"
-                      onClick={() => {
-                        if (parentSequence == null) return;
-                        onImplantRemove?.(parentSequence, implant.code);
-                      }}
-                    />
-                  </Badge>
+                  </Chip>
                 ))}
               </div>
             </div>
@@ -932,11 +942,14 @@ function CEItemValidationEffects({
 function AddDiagnosisSection({
   form,
   index,
+  disabled = false,
 }: {
   form: UseFormReturn<
     z.infer<typeof createCoverageEligibilityRequestFormSchema>
   >;
   index: number;
+  /** Locked items sit under `pointer-events-none`: keep the toggle out of keyboard reach too. */
+  disabled?: boolean;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const diagnosisFields = form.watch(`item.${index}.diagnosis`) || [];
@@ -1003,110 +1016,113 @@ function AddDiagnosisSection({
   };
 
   return (
-    <div className="space-y-4">
-      <div
+    <Collapsible
+      open={isExpanded}
+      onOpenChange={setIsExpanded}
+      disabled={disabled}
+      className="flex flex-col gap-3"
+    >
+      <CollapsibleTrigger
         className={cn(
-          "flex items-center justify-between cursor-pointer p-3 border rounded-lg hover:bg-muted/50",
+          "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted",
           hasSectionError && sectionErrorBorderClass,
         )}
-        onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex items-center space-x-2">
-          {isExpanded ? (
-            <ChevronDownIcon className="w-4 h-4" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4" />
-          )}
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              isExpanded && "rotate-90",
+            )}
+          />
           <span className="font-medium">Diagnoses</span>
           {!hasSectionError && diagnosisFields.length > 0 && (
-            <Badge variant="secondary" className="ml-2">
-              {diagnosisFields.length}
-            </Badge>
+            <Badge variant="secondary">{diagnosisFields.length}</Badge>
           )}
           <SectionValidationBadges counts={diagnosisValidation} />
-        </div>
-      </div>
+        </span>
+      </CollapsibleTrigger>
 
       <SectionErrorMessage message={sectionErrorMessage} />
 
-      {isExpanded && (
-        <div className="space-y-4 pl-4">
-          {diagnosisFields.map((diagnosis, diagnosisIndex) => {
-            const cardError = getCeDiagnosisCardError(diagnosis);
-            return (
-              <Card
-                key={diagnosisIndex}
-                className={cn(cardError && cardErrorBorderClass)}
-              >
-                <CardHeader>
-                  <div className="flex justify-between items-center gap-2">
-                    <FormField
-                      control={form.control}
-                      name={`item.${index}.diagnosis.${diagnosisIndex}.diagnosis_code`}
-                      render={({ field }) => (
-                        <FormItem className="space-y-1.5 w-full">
-                          <FormLabel>
-                            Diagnosis Code
-                            <span className="text-red-500 text-sm ml-0.5">
-                              *
-                            </span>
-                          </FormLabel>
-                          <FormControl>
-                            <ValuesetSelect
-                              system="system-coverage-eligibility-request-item-diagnosis-code"
-                              value={field.value}
-                              onSelect={(value) => {
-                                form.setValue(
-                                  `item.${index}.diagnosis.${diagnosisIndex}.diagnosis_code`,
-                                  value,
-                                  { shouldValidate: true, shouldDirty: true },
-                                );
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeDiagnosis(diagnosisIndex)}
-                      className="mt-6"
-                    >
-                      <CircleMinusIcon className="h-6 w-6 text-danger-500" />
-                    </Button>
-                  </div>
-                </CardHeader>
-                {cardError && <FormCardErrorFooter message={cardError} />}
-              </Card>
-            );
-          })}
+      <CollapsibleContent className="flex flex-col gap-3">
+        {diagnosisFields.map((diagnosis, diagnosisIndex) => {
+          const cardError = getCeDiagnosisCardError(diagnosis);
+          return (
+            <Card
+              key={diagnosisIndex}
+              size="sm"
+              className={cn(cardError && cardErrorBorderClass)}
+            >
+              <CardHeader className="flex-row items-start gap-2">
+                <FormField
+                  control={form.control}
+                  name={`item.${index}.diagnosis.${diagnosisIndex}.diagnosis_code`}
+                  render={({ field }) => (
+                    <FormItem className="min-w-0 flex-1">
+                      <FormLabel>
+                        Diagnosis Code
+                        <span className="-ml-1 text-destructive">*</span>
+                      </FormLabel>
+                      <FormControl>
+                        <ValuesetSelect
+                          system="system-coverage-eligibility-request-item-diagnosis-code"
+                          value={field.value}
+                          onSelect={(value) => {
+                            form.setValue(
+                              `item.${index}.diagnosis.${diagnosisIndex}.diagnosis_code`,
+                              value,
+                              { shouldValidate: true, shouldDirty: true },
+                            );
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Remove diagnosis"
+                  onClick={() => removeDiagnosis(diagnosisIndex)}
+                >
+                  <TrashIcon className="text-destructive" />
+                </Button>
+              </CardHeader>
+              {cardError && <FormCardErrorFooter message={cardError} />}
+            </Card>
+          );
+        })}
 
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={addNewDiagnosis}
-          >
-            <PlusIcon className="w-5 h-5 mr-2" />
-            Add Diagnosis
-          </Button>
-        </div>
-      )}
-    </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={addNewDiagnosis}
+        >
+          <PlusIcon />
+          Add Diagnosis
+        </Button>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
 function AddSupportingInfoSection({
   form,
   index,
+  disabled = false,
 }: {
   form: UseFormReturn<
     z.infer<typeof createCoverageEligibilityRequestFormSchema>
   >;
   index: number;
+  /** Locked items sit under `pointer-events-none`: keep the toggle out of keyboard reach too. */
+  disabled?: boolean;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const supportingInfoFields = form.watch("supporting_info") || [];
@@ -1180,133 +1196,139 @@ function AddSupportingInfoSection({
   };
 
   return (
-    <div className="space-y-4">
-      <div
+    <Collapsible
+      open={isExpanded}
+      onOpenChange={setIsExpanded}
+      disabled={disabled}
+      className="flex flex-col gap-3"
+    >
+      <CollapsibleTrigger
         className={cn(
-          "flex items-center justify-between cursor-pointer p-3 border rounded-lg hover:bg-muted/50",
+          "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted",
           hasSectionError && sectionErrorBorderClass,
         )}
-        onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex items-center space-x-2">
-          {isExpanded ? (
-            <ChevronDownIcon className="w-4 h-4" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4" />
-          )}
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              isExpanded && "rotate-90",
+            )}
+          />
           <span className="font-medium">Supporting Information</span>
           {!hasSectionError && itemSpecificSupportingInfo.length > 0 && (
-            <Badge variant="secondary" className="ml-2">
+            <Badge variant="secondary">
               {itemSpecificSupportingInfo.length}
             </Badge>
           )}
           <SectionValidationBadges counts={supportingInfoValidation} />
-        </div>
-      </div>
+        </span>
+      </CollapsibleTrigger>
 
       <SectionErrorMessage message={sectionErrorMessage} />
 
-      {isExpanded && (
-        <div className="space-y-4 pl-4">
-          {itemSpecificSupportingInfo.map((info, infoIndex) => {
-            const mainInfoIndex = supportingInfoFields.findIndex(
-              (i) => i.sequence === info.sequence,
-            );
-            const cardError = getCeSupportingInfoCardError(info);
-            return (
-              <Card
-                key={infoIndex}
-                className={cn(cardError && cardErrorBorderClass)}
-              >
-                <CardContent className="space-y-4 pt-6">
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => {
-                        const currentSupportingInfo =
-                          form.getValues("supporting_info") || [];
-                        const updatedSupportingInfo =
-                          currentSupportingInfo.filter(
-                            (_, i) => i !== mainInfoIndex,
-                          );
-                        form.setValue(
-                          "supporting_info",
-                          updatedSupportingInfo,
-                          { shouldValidate: true, shouldDirty: true },
-                        );
-
-                        const items = form.getValues("item") || [];
-                        items.forEach((item, itemIndex) => {
-                          const currentSequences =
-                            item.supporting_info_sequence || [];
-                          const updatedSequences = currentSequences.filter(
-                            (seq) => seq !== info.sequence,
-                          );
-                          form.setValue(
-                            `item.${itemIndex}.supporting_info_sequence`,
-                            updatedSequences,
-                            { shouldValidate: true, shouldDirty: true },
-                          );
-                        });
-                      }}
-                    >
-                      <CircleMinusIcon className="h-6 w-6 text-danger-500" />
-                    </Button>
-                  </div>
+      <CollapsibleContent className="flex flex-col gap-3">
+        {itemSpecificSupportingInfo.map((info, infoIndex) => {
+          const mainInfoIndex = supportingInfoFields.findIndex(
+            (i) => i.sequence === info.sequence,
+          );
+          const cardError = getCeSupportingInfoCardError(info);
+          return (
+            <Card
+              key={infoIndex}
+              size="sm"
+              className={cn(cardError && cardErrorBorderClass)}
+            >
+              <CardHeader className="flex-row items-start gap-2">
+                <div className="min-w-0 flex-1">
                   <SupportingInfoFileUpload
                     form={form}
                     mainInfoIndex={mainInfoIndex}
                   />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Remove supporting information"
+                  onClick={() => {
+                    const currentSupportingInfo =
+                      form.getValues("supporting_info") || [];
+                    const updatedSupportingInfo = currentSupportingInfo.filter(
+                      (_, i) => i !== mainInfoIndex,
+                    );
+                    form.setValue("supporting_info", updatedSupportingInfo, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    });
 
-                  <FormField
-                    control={form.control}
-                    name={`supporting_info.${mainInfoIndex}.value_string`}
-                    render={({ field }) => (
-                      <FormItem className="space-y-1.5">
-                        <FormLabel>Value (Text)</FormLabel>
-                        <FormControl>
-                          <Textarea
-                            value={field.value || ""}
-                            onChange={(e) => {
-                              form.setValue(
-                                `supporting_info.${mainInfoIndex}.value_string`,
-                                e.target.value || undefined,
-                                { shouldValidate: true, shouldDirty: true },
-                              );
-                              form.setValue(
-                                `supporting_info.${mainInfoIndex}.value_attachment`,
-                                undefined,
-                                { shouldValidate: true, shouldDirty: true },
-                              );
-                            }}
-                            placeholder="Enter supporting info value"
-                            className="min-h-[80px]"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </CardContent>
-                {cardError && <FormCardErrorFooter message={cardError} />}
-              </Card>
-            );
-          })}
+                    const items = form.getValues("item") || [];
+                    items.forEach((item, itemIndex) => {
+                      const currentSequences =
+                        item.supporting_info_sequence || [];
+                      const updatedSequences = currentSequences.filter(
+                        (seq) => seq !== info.sequence,
+                      );
+                      form.setValue(
+                        `item.${itemIndex}.supporting_info_sequence`,
+                        updatedSequences,
+                        { shouldValidate: true, shouldDirty: true },
+                      );
+                    });
+                  }}
+                >
+                  <TrashIcon className="text-destructive" />
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <FormField
+                  control={form.control}
+                  name={`supporting_info.${mainInfoIndex}.value_string`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Value (Text)</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            form.setValue(
+                              `supporting_info.${mainInfoIndex}.value_string`,
+                              e.target.value || undefined,
+                              { shouldValidate: true, shouldDirty: true },
+                            );
+                            form.setValue(
+                              `supporting_info.${mainInfoIndex}.value_attachment`,
+                              undefined,
+                              { shouldValidate: true, shouldDirty: true },
+                            );
+                          }}
+                          placeholder="Enter supporting info value"
+                          className="min-h-20"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+              {cardError && <FormCardErrorFooter message={cardError} />}
+            </Card>
+          );
+        })}
 
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={addNewSupportingInfo}
-          >
-            <PlusIcon className="w-5 h-5 mr-2" />
-            Add Supporting Information
-          </Button>
-        </div>
-      )}
-    </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={addNewSupportingInfo}
+        >
+          <PlusIcon />
+          Add Supporting Information
+        </Button>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -1369,102 +1391,101 @@ function SupportingInfoFileUpload({
       control={form.control}
       name={`supporting_info.${mainInfoIndex}.value_file`}
       render={() => (
-        <FormItem className="space-y-1.5">
+        <FormItem>
           <FormLabel>Value (Attachment)</FormLabel>
           <FormControl>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               {currentFile && (
-                <div className="flex items-center gap-3 p-3 border rounded-lg bg-gray-50/50">
-                  <div className="flex-shrink-0">
-                    {currentFile.type.includes("image") ? (
-                      <img
-                        src={URL.createObjectURL(currentFile)}
-                        alt={currentFile.name}
-                        className="h-12 w-12 rounded-md object-cover border"
+                <div className="flex items-center gap-3 rounded-md border bg-background px-3 py-2 text-sm">
+                  {currentFile.type.includes("image") ? (
+                    <img
+                      src={URL.createObjectURL(currentFile)}
+                      alt={currentFile.name}
+                      className="size-10 shrink-0 rounded-md border object-cover"
+                    />
+                  ) : (
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted">
+                      <FileIcon
+                        className="size-5 text-muted-foreground"
+                        aria-hidden="true"
                       />
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-md bg-gray-200 border">
-                        <FileIcon className="h-6 w-6 text-gray-600" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900 truncate">
-                      {currentFile.name}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{currentFile.name}</p>
+                    <p className="text-xs text-muted-foreground">
                       {(currentFile.size / 1024).toFixed(2)} KB
                     </p>
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
+                    aria-label="Remove attachment"
                     onClick={handleRemoveFile}
-                    className="flex-shrink-0 hover:bg-red-50 hover:text-red-600"
                   >
-                    <TrashIcon className="h-4 w-4" />
+                    <XIcon />
                   </Button>
                 </div>
               )}
 
               {!currentFile && attachmentPreviewUrl && (
-                <div className="flex items-center gap-3 p-3 border rounded-lg bg-gray-50/50">
-                  <div className="flex-shrink-0">
-                    {attachment?.content_type?.includes("image") ? (
-                      <img
-                        src={attachmentPreviewUrl}
-                        alt={attachment?.title || "attachment"}
-                        className="h-12 w-12 rounded-md object-cover border"
+                <div className="flex items-center gap-3 rounded-md border bg-background px-3 py-2 text-sm">
+                  {attachment?.content_type?.includes("image") ? (
+                    <img
+                      src={attachmentPreviewUrl}
+                      alt={attachment?.title || "attachment"}
+                      className="size-10 shrink-0 rounded-md border object-cover"
+                    />
+                  ) : (
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted">
+                      <FileIcon
+                        className="size-5 text-muted-foreground"
+                        aria-hidden="true"
                       />
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-md bg-gray-200 border">
-                        <FileIcon className="h-6 w-6 text-gray-600" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
                     <a
                       href={attachmentPreviewUrl}
                       target="_blank"
-                      rel="noreferrer"
-                      className="text-sm font-medium text-primary truncate hover:underline"
+                      rel="noopener noreferrer"
+                      className="block truncate font-medium text-primary hover:underline"
                     >
                       {attachment?.title || "Attachment"}
                     </a>
-                    <p className="text-xs text-gray-500 mt-0.5">Attachment</p>
+                    <p className="text-xs text-muted-foreground">Attachment</p>
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
+                    aria-label="Remove attachment"
                     onClick={handleRemoveFile}
-                    className="flex-shrink-0 hover:bg-red-50 hover:text-red-600"
                   >
-                    <TrashIcon className="h-4 w-4" />
+                    <XIcon />
                   </Button>
                 </div>
               )}
 
               {!currentFile && !attachmentPreviewUrl && (
-                <div className="relative">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="flex items-center justify-center w-full"
-                  >
-                    <Label className="button-size-default button-shape-square button-primary-default inline-flex h-min w-full cursor-pointer items-center justify-center gap-2 whitespace-pre font-medium outline-offset-1 transition-all duration-200 ease-in-out">
-                      <PaperclipIcon className="h-5 w-5" />
-                      <span>Add Attachment</span>
-                      <input
-                        type="file"
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                        onChange={handleFileChange}
-                        accept={ALLOWED_UPLOAD_ACCEPT}
-                      />
-                    </Label>
-                  </Button>
-                </div>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                >
+                  <label className="cursor-pointer">
+                    <PaperclipIcon />
+                    Add Attachment
+                    <input
+                      type="file"
+                      className="hidden"
+                      onChange={handleFileChange}
+                      accept={ALLOWED_UPLOAD_ACCEPT}
+                    />
+                  </label>
+                </Button>
               )}
             </div>
           </FormControl>

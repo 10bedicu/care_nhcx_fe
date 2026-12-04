@@ -1,17 +1,16 @@
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertCircleIcon,
   CheckCircle2Icon,
-  ChevronDownIcon,
   ChevronRightIcon,
-  CircleMinusIcon,
   CopyIcon,
-  InfoIcon,
+  FileTextIcon,
   LockIcon,
   MessageCircleQuestionIcon,
   PaperclipIcon,
   PlusIcon,
   ShoppingBasketIcon,
+  TrashIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -21,7 +20,12 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Claim, ClaimResponse, ClaimUseChoice } from "@/types/claim";
-import { FileIcon, TrashIcon } from "lucide-react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   FormCardErrorFooter,
   SectionErrorMessage,
@@ -31,6 +35,7 @@ import {
 } from "@/components/common/form-card-error";
 import {
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -60,7 +65,7 @@ import {
   getItemResponseAdjudication,
   isItemApproved,
   isItemQueried,
-  itemStatusBadgeClass,
+  itemStatusBadgeVariant,
 } from "@/lib/claim-response";
 import {
   getCardSectionValidationCounts,
@@ -78,6 +83,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AddQuestionnaireSection } from "./claim-questionnaire-section";
 import Autocomplete from "../ui/autocomplete";
+import { Chip } from "@/components/common/chip";
 import { Badge } from "../ui/badge";
 import BenefitSearchSelect from "../common/benefit-search-select";
 import { Button } from "../ui/button";
@@ -1604,12 +1610,9 @@ export function ClaimItemSection({
   }, [watchedItems, form]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center space-x-3 mb-6">
-        <div className="p-2 bg-primary/10 rounded-lg">
-          <ShoppingBasketIcon className="w-5 h-5 text-primary" />
-        </div>
-        <div>
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-lg font-semibold">Claim items</h3>
           <p className="text-sm text-muted-foreground">
             Review the items carried over from coverage eligibility. New items
@@ -1620,22 +1623,20 @@ export function ClaimItemSection({
       </div>
 
       {focalPolicy?.sno && isPlanLoading && (
-        <div className="rounded-lg border border-dashed bg-muted/30 px-4 py-3">
+        <div className="rounded-md border bg-muted/50 px-3 py-2">
           <InlineLoading label="Loading insurance plan details for procedure search…" />
         </div>
       )}
 
       {fields.length === 0 && (
-        <div className="rounded-lg border border-dashed bg-muted/40 p-4 text-sm text-muted-foreground flex items-start gap-2">
-          <InfoIcon className="w-4 h-4 mt-0.5 flex-shrink-0 text-blue-600" />
-          <span>
-            No items are attached yet. Items flow into this form from a coverage
-            eligibility (auth requirements) request.
-          </span>
-        </div>
+        <EmptyState
+          icon={<ShoppingBasketIcon className="size-6 text-primary" />}
+          title="No items are attached yet."
+          description="Items flow into this form from a coverage eligibility (auth requirements) request."
+        />
       )}
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-3">
         {fields.map((field, index) => {
           const mandatoryDocsError =
             watchedItems?.[index]?._mandatory_docs_error;
@@ -1706,25 +1707,31 @@ export function ClaimItemSection({
             <Card
               key={field.id}
               className={cn(
-                hasAnyError && "overflow-hidden border-red-500",
+                hasAnyError && cardErrorBorderClass,
                 isItemDisabled && "opacity-60",
-                isApprovedItem && "border-emerald-200",
               )}
             >
               {isItemDisabled && (
-                <div className="px-6 pt-4">
-                  <Badge variant="secondary" className="text-xs">
+                <div className="border-b px-6 py-3">
+                  <Badge
+                    variant="secondary"
+                    className="max-w-full whitespace-normal"
+                  >
                     Disabled for LAMA/DAMA before or during treatment
                   </Badge>
                 </div>
               )}
               {isApprovedItem && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-6 pt-4">
-                  <div className="flex items-center gap-2">
-                    <Badge className={itemStatusBadgeClass("approved")}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b px-6 py-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <Badge variant={itemStatusBadgeVariant("approved")}>
                       Approved
                     </Badge>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="flex min-w-0 items-start gap-1 text-xs text-muted-foreground">
+                      <LockIcon
+                        className="mt-0.5 size-3 shrink-0"
+                        aria-hidden="true"
+                      />
                       Locked by payer approval, duplicate to change
                       stratification or quantity.
                     </span>
@@ -1735,11 +1742,13 @@ export function ClaimItemSection({
                     size="sm"
                     onClick={() => duplicateItem(index)}
                   >
-                    <CopyIcon className="mr-1.5 h-4 w-4" />
+                    <CopyIcon />
                     Duplicate to edit
                   </Button>
                 </div>
               )}
+              {/* Blocks the pointer only; sub-sections take `isItemLocked` so
+                  their toggle buttons are out of keyboard reach as well. */}
               <div
                 className={cn(
                   (isItemDisabled || isApprovedItem) &&
@@ -1754,17 +1763,15 @@ export function ClaimItemSection({
                     render={({ field }) => {
                       const isProductLocked = !!field.value?.code;
                       return (
-                        <div className="flex justify-between items-center gap-2">
-                          <FormItem className="space-y-1.5 w-full">
+                        <div className="flex items-start gap-2">
+                          <FormItem className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <FormLabel>
                                 Product or Service
-                                <span className="text-red-500 text-sm ml-0.5">
-                                  *
-                                </span>
+                                <span className="-ml-1 text-destructive">*</span>
                               </FormLabel>
                               {isQueriedItem && (
-                                <Badge className="bg-amber-100 text-amber-800 border border-amber-200 text-xs font-medium">
+                                <Badge variant={itemStatusBadgeVariant("queried")}>
                                   Queried
                                 </Badge>
                               )}
@@ -1816,64 +1823,57 @@ export function ClaimItemSection({
                               />
                             </FormControl>
                             {isProductLocked && (
-                              <p className="text-xs text-muted-foreground">
+                              <FormDescription>
                                 {isImplantItem
                                   ? "Auto-added implant. Manage it from the originating item."
                                   : isApprovedItem
                                     ? "Approved by the payer. Duplicate this item to change its stratification or quantity."
                                     : "Product is locked. Remove this item and add a new one to change it."}
-                              </p>
+                              </FormDescription>
                             )}
                             <FormMessage />
                           </FormItem>
                           <Button
                             type="button"
                             variant="ghost"
-                            size="icon"
+                            size="icon-sm"
+                            aria-label="Remove item"
                             onClick={() => removeItemAndImplants(index)}
                             className={cn(
-                              "mt-6",
                               (isImplantItem || isApprovedItem) && "hidden",
                             )}
                             disabled={isItemDisabled || isApprovedItem}
                           >
-                            <CircleMinusIcon className="h-6 w-6 text-danger-500" />
+                            <TrashIcon className="text-destructive" />
                           </Button>
                         </div>
                       );
                     }}
                   />
                 </CardHeader>
-                ;
                 {!isItemDisabled && (
                   <>
-                    {isQueriedItem && itemQueryReasons.length > 0 && (
-                      <div className="px-6 pb-2">
-                        <Alert className="border-amber-300 bg-amber-50 text-amber-900 [&>svg]:text-amber-600">
-                          <MessageCircleQuestionIcon />
-                          <AlertDescription className="text-amber-900">
-                            <p className="font-medium text-amber-950 mb-1">
-                              Payer query reason
-                            </p>
+                    <CardContent className="@container flex flex-col gap-4">
+                      {isQueriedItem && itemQueryReasons.length > 0 && (
+                        <Alert variant="warning">
+                          <MessageCircleQuestionIcon aria-hidden="true" />
+                          <AlertTitle>Payer query reason</AlertTitle>
+                          <AlertDescription>
                             {itemQueryReasons.length > 1 ? (
-                              <ul className="list-disc list-inside space-y-0.5 text-sm">
+                              <ul className="list-inside list-disc">
                                 {itemQueryReasons.map((reason, reasonIndex) => (
                                   <li key={reasonIndex}>{reason}</li>
                                 ))}
                               </ul>
                             ) : (
-                              <p className="text-sm">{itemQueryReasons[0]}</p>
+                              <p>{itemQueryReasons[0]}</p>
                             )}
                           </AlertDescription>
                         </Alert>
-                      </div>
-                    )}
-                    {isQueriedItem && (
-                      <div className="px-6 pb-2">
+                      )}
+                      {isQueriedItem && (
                         <QueryRemarkField form={form} index={index} />
-                      </div>
-                    )}
-                    <CardContent className="space-y-4">
+                      )}
                       <CategoryField
                         form={form}
                         index={index}
@@ -1886,10 +1886,10 @@ export function ClaimItemSection({
                         control={form.control}
                         name={`item.${index}.program_code`}
                         render={({ field }) => (
-                          <FormItem className="space-y-1.5">
+                          <FormItem>
                             <FormLabel>Program Code</FormLabel>
                             <FormControl>
-                              <div className="grid gap-4">
+                              <div className="flex flex-col gap-2">
                                 <Autocomplete
                                   options={PROGRAM_CODES.map((code) => ({
                                     label: code.display,
@@ -1915,26 +1915,22 @@ export function ClaimItemSection({
                                   }}
                                 />
 
-                                <div className="flex flex-wrap gap-2">
+                                <div className="flex flex-wrap gap-2 empty:hidden">
                                   {field.value.map((code) => (
-                                    <Badge
+                                    <Chip
                                       key={code.code}
-                                      className="flex gap-2"
+                                      onClose={() => {
+                                        form.setValue(
+                                          `item.${index}.program_code`,
+                                          field.value.filter(
+                                            (c) => c.code !== code.code,
+                                          ),
+                                          USER_EDIT,
+                                        );
+                                      }}
                                     >
                                       {code.display}
-                                      <XIcon
-                                        className="w-4 h-4 cursor-pointer"
-                                        onClick={() => {
-                                          form.setValue(
-                                            `item.${index}.program_code`,
-                                            field.value.filter(
-                                              (c) => c.code !== code.code,
-                                            ),
-                                            USER_EDIT,
-                                          );
-                                        }}
-                                      />
-                                    </Badge>
+                                    </Chip>
                                   ))}
                                 </div>
                               </div>
@@ -1959,7 +1955,11 @@ export function ClaimItemSection({
                         name={`item.${index}.diagnosis_sequence`}
                         render={() => (
                           <FormItem>
-                            <AddDiagnosisSection form={form} index={index} />
+                            <AddDiagnosisSection
+                              form={form}
+                              index={index}
+                              isItemLocked={isItemDisabled || isApprovedItem}
+                            />
                             <FormMessage />
                           </FormItem>
                         )}
@@ -1969,13 +1969,18 @@ export function ClaimItemSection({
                         index={index}
                         requireProcedure={isUnspecifiedAlone}
                         allowFreeTextProcedure={isUnspecifiedAlone}
+                        isItemLocked={isItemDisabled || isApprovedItem}
                       />
                       <FormField
                         control={form.control}
                         name={`item.${index}.care_team_sequence`}
                         render={() => (
                           <FormItem>
-                            <AddCareTeamSection form={form} index={index} />
+                            <AddCareTeamSection
+                              form={form}
+                              index={index}
+                              isItemLocked={isItemDisabled || isApprovedItem}
+                            />
                             <FormMessage />
                           </FormItem>
                         )}
@@ -1987,6 +1992,7 @@ export function ClaimItemSection({
                         coverageEligibilityRequest={coverageEligibilityRequest}
                         claimUse={claimUse}
                         isResubmit={isResubmit}
+                        isItemLocked={isItemDisabled || isApprovedItem}
                       />
                       <AddQuestionnaireSection
                         form={form}
@@ -1995,6 +2001,7 @@ export function ClaimItemSection({
                         coverageEligibilityRequest={coverageEligibilityRequest}
                         claimUse={claimUse}
                         isResubmit={isResubmit}
+                        isItemLocked={isItemDisabled || isApprovedItem}
                       />
 
                       <ItemValidationEffects
@@ -2008,17 +2015,17 @@ export function ClaimItemSection({
                         walletBalance={walletBalance}
                       />
 
-                      <div className="grid grid-cols-2 gap-4">
+                      {/* A date-time field is a date button beside a time
+                          input, so a pair only sits two-up in a wide card. */}
+                      <div className="grid gap-4 @2xl:grid-cols-2">
                         <FormField
                           control={form.control}
                           name={`item.${index}.serviced_period.start`}
                           render={({ field }) => (
-                            <FormItem className="space-y-1.5">
+                            <FormItem>
                               <FormLabel>
                                 Service Period Start
-                                <span className="text-red-500 text-sm ml-0.5">
-                                  *
-                                </span>
+                                <span className="-ml-1 text-destructive">*</span>
                               </FormLabel>
                               <FormControl>
                                 <DateTimePicker
@@ -2034,7 +2041,6 @@ export function ClaimItemSection({
                                       USER_EDIT,
                                     );
                                   }}
-                                  placeholder="Select start date and time"
                                 />
                               </FormControl>
                               <FormMessage />
@@ -2048,7 +2054,6 @@ export function ClaimItemSection({
                           render={({ field }) => (
                             <FormItem
                               className={cn(
-                                "space-y-1.5",
                                 allowServiceEndEdit &&
                                   "pointer-events-auto select-auto",
                               )}
@@ -2056,9 +2061,7 @@ export function ClaimItemSection({
                               <FormLabel>
                                 Service Period End
                                 {claimUse === "claim" && (
-                                  <span className="text-red-500 text-sm ml-0.5">
-                                    *
-                                  </span>
+                                  <span className="-ml-1 text-destructive">*</span>
                                 )}
                               </FormLabel>
                               <FormControl>
@@ -2075,7 +2078,6 @@ export function ClaimItemSection({
                                       USER_EDIT,
                                     );
                                   }}
-                                  placeholder="Select end date and time"
                                 />
                               </FormControl>
                               <FormMessage />
@@ -2084,7 +2086,7 @@ export function ClaimItemSection({
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
                         <FormField
                           control={form.control}
                           name={`item.${index}.quantity.value`}
@@ -2093,12 +2095,10 @@ export function ClaimItemSection({
                               form.watch(`item.${index}._lock_quantity`) ===
                               true;
                             return (
-                              <FormItem className="space-y-1.5">
+                              <FormItem>
                                 <FormLabel>
                                   Quantity Value
-                                  <span className="text-red-500 text-sm ml-0.5">
-                                    *
-                                  </span>
+                                  <span className="-ml-1 text-destructive">*</span>
                                 </FormLabel>
                                 <FormControl>
                                   <Input
@@ -2119,9 +2119,9 @@ export function ClaimItemSection({
                                   />
                                 </FormControl>
                                 {lockQuantity && (
-                                  <p className="text-xs text-muted-foreground">
+                                  <FormDescription>
                                     Auto-set from the number of completed cycles.
-                                  </p>
+                                  </FormDescription>
                                 )}
                                 <FormMessage />
                               </FormItem>
@@ -2133,7 +2133,7 @@ export function ClaimItemSection({
                           control={form.control}
                           name={`item.${index}.quantity.unit`}
                           render={({ field }) => (
-                            <FormItem className="space-y-1.5">
+                            <FormItem>
                               <FormLabel>Quantity Unit</FormLabel>
                               <FormControl>
                                 <ValuesetSelect
@@ -2154,17 +2154,15 @@ export function ClaimItemSection({
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
                         <FormField
                           control={form.control}
                           name={`item.${index}.unit_price`}
                           render={({ field }) => (
-                            <FormItem className="space-y-1.5">
+                            <FormItem>
                               <FormLabel>
                                 Unit Price
-                                <span className="text-red-500 text-sm ml-0.5">
-                                  *
-                                </span>
+                                <span className="-ml-1 text-destructive">*</span>
                               </FormLabel>
                               <FormControl>
                                 {isUnspecifiedManualPrice ? (
@@ -2185,7 +2183,7 @@ export function ClaimItemSection({
                                     placeholder="Enter unit price"
                                   />
                                 ) : (
-                                  <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-muted/40 text-sm font-medium">
+                                  <div className="flex h-12 items-center gap-2 rounded-md border bg-muted px-3 text-sm font-medium tabular-nums md:h-10">
                                     <span className="text-muted-foreground">
                                       ₹
                                     </span>
@@ -2202,7 +2200,7 @@ export function ClaimItemSection({
                           control={form.control}
                           name={`item.${index}.factor`}
                           render={({ field }) => (
-                            <FormItem className="space-y-1.5">
+                            <FormItem>
                               <FormLabel>Factor</FormLabel>
                               <FormControl>
                                 <Input
@@ -2239,70 +2237,37 @@ export function ClaimItemSection({
                       />
                     </CardContent>
                     {hasAnyError && (
-                      <CardFooter className="rounded-b-xl px-6 py-3 border-t border-red-200 bg-red-50 flex-col items-start gap-2">
+                      <CardFooter className="flex-col items-start gap-2 border-t border-destructive/30 bg-destructive/10 px-6 py-3 text-sm text-destructive">
                         {mandatoryDocsError && (
-                          <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                            <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                            {mandatoryDocsError}
-                          </div>
+                          <ItemErrorLine>{mandatoryDocsError}</ItemErrorLine>
                         )}
                         {mandatoryQuestionnairesError && (
-                          <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                            <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                            {mandatoryQuestionnairesError}
-                          </div>
+                          <ItemErrorLine>{mandatoryQuestionnairesError}</ItemErrorLine>
                         )}
                         {mandatoryCareTeamError && (
-                          <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                            <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                            {mandatoryCareTeamError}
-                          </div>
+                          <ItemErrorLine>{mandatoryCareTeamError}</ItemErrorLine>
                         )}
                         {mandatoryDiagnosisError && (
-                          <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                            <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                            {mandatoryDiagnosisError}
-                          </div>
+                          <ItemErrorLine>{mandatoryDiagnosisError}</ItemErrorLine>
                         )}
                         {mandatoryProcedureError && (
-                          <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                            <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                            {mandatoryProcedureError}
-                          </div>
+                          <ItemErrorLine>{mandatoryProcedureError}</ItemErrorLine>
                         )}
                         {mandatorySupportingInfoError && (
-                          <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                            <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                            {mandatorySupportingInfoError}
-                          </div>
+                          <ItemErrorLine>{mandatorySupportingInfoError}</ItemErrorLine>
                         )}
                         {amountCapError && (
-                          <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                            <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                            {amountCapError}
-                          </div>
+                          <ItemErrorLine>{amountCapError}</ItemErrorLine>
                         )}
                         {conditionErrors &&
                           conditionErrors.split(" • ").map((err, i) => (
-                            <div
-                              key={i}
-                              className="flex items-center gap-2 text-sm font-medium text-red-600"
-                            >
-                              <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                              {err}
-                            </div>
+                            <ItemErrorLine key={i}>{err}</ItemErrorLine>
                           ))}
                         {overlapError && (
-                          <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                            <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                            {overlapError}
-                          </div>
+                          <ItemErrorLine>{overlapError}</ItemErrorLine>
                         )}
                         {duplicateError && (
-                          <div className="flex items-center gap-2 text-sm font-medium text-red-600">
-                            <AlertCircleIcon className="h-4 w-4 flex-shrink-0 text-red-600" />
-                            {duplicateError}
-                          </div>
+                          <ItemErrorLine>{duplicateError}</ItemErrorLine>
                         )}
                       </CardFooter>
                     )}
@@ -2321,10 +2286,11 @@ export function ClaimItemSection({
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            size="sm"
+            className="self-start"
             onClick={addLm100Item}
           >
-            <PlusIcon className="w-5 h-5 mr-2" />
+            <PlusIcon />
             Add LM100
           </Button>
         )}
@@ -2339,6 +2305,15 @@ export function ClaimItemSection({
           )}
         />
       </div>
+    </section>
+  );
+}
+
+function ItemErrorLine({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2">
+      <AlertCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 wrap-anywhere">{children}</span>
     </div>
   );
 }
@@ -2353,26 +2328,22 @@ function QueryRemarkField({
   const remark = form.watch(`item.${index}.product_or_service_text`) ?? "";
 
   return (
-    <div className="rounded-md border border-amber-200 bg-amber-50/50 p-3">
-      <Label className="text-xs font-medium text-amber-950">
-        Reply to payer query
-      </Label>
-      <div className="mt-2">
-        <Textarea
-          value={remark}
-          onChange={(event) => {
-            const value = event.target.value;
-            form.setValue(
-              `item.${index}.product_or_service_text`,
-              value.trim().length > 0 ? value : undefined,
-              USER_EDIT,
-            );
-          }}
-          placeholder="Add a remark for the payer regarding this line item..."
-          rows={2}
-          className="resize-none bg-white text-sm"
-        />
-      </div>
+    <div className="flex flex-col gap-2 rounded-md border bg-muted/50 p-3">
+      <Label>Reply to payer query</Label>
+      <Textarea
+        value={remark}
+        onChange={(event) => {
+          const value = event.target.value;
+          form.setValue(
+            `item.${index}.product_or_service_text`,
+            value.trim().length > 0 ? value : undefined,
+            USER_EDIT,
+          );
+        }}
+        placeholder="Add a remark for the payer regarding this line item..."
+        rows={2}
+        className="resize-none"
+      />
     </div>
   );
 }
@@ -2433,7 +2404,7 @@ function CategoryField({
       render={({ field }) => {
         if (isLm100) {
           return (
-            <FormItem className="space-y-1.5">
+            <FormItem>
               <FormLabel>Category</FormLabel>
               <FormControl>
                 <Autocomplete
@@ -2464,16 +2435,16 @@ function CategoryField({
                   noOptionsMessage="No categories available for LM100"
                 />
               </FormControl>
-              <p className="text-xs text-muted-foreground">
+              <FormDescription>
                 Choose one of the coverage categories available for LM100.
-              </p>
+              </FormDescription>
               <FormMessage />
             </FormItem>
           );
         }
 
         return (
-          <FormItem className="space-y-1.5">
+          <FormItem>
             <FormLabel>Category</FormLabel>
             <FormControl>
               <ValuesetSelect
@@ -2486,9 +2457,7 @@ function CategoryField({
               />
             </FormControl>
             {hasProduct && (
-              <p className="text-xs text-muted-foreground">
-                Auto-set from selected benefit
-              </p>
+              <FormDescription>Auto-set from selected benefit</FormDescription>
             )}
             <FormMessage />
           </FormItem>
@@ -2615,15 +2584,15 @@ function ModifierField({
       control={form.control}
       name={`item.${index}.modifier`}
       render={({ field }) => (
-        <FormItem className="space-y-1.5">
+        <FormItem>
           <FormLabel>
             Modifier
             {isModifierRequired(benefitDetail) && (
-              <span className="text-red-500 text-sm ml-0.5">*</span>
+              <span className="-ml-1 text-destructive">*</span>
             )}
           </FormLabel>
           <FormControl>
-            <div className="grid gap-4">
+            <div className="flex flex-col gap-2">
               <Autocomplete
                 options={selectableQualifiers.map((q) => ({
                   label: q.display ? `${q.code} - ${q.display}` : q.code,
@@ -2661,33 +2630,35 @@ function ModifierField({
                     : "No qualifiers available"
                 }
               />
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 empty:hidden">
                 {(field.value ?? [])
                   .filter(
                     (code) => qualifierTypeByCode.get(code.code) !== "implant",
                   )
                   .map((code) => (
-                    <Badge key={code.code} className="flex gap-2">
+                    <Chip
+                      key={code.code}
+                      onClose={() => {
+                        form.setValue(
+                          `item.${index}.modifier`,
+                          (field.value ?? []).filter(
+                            (c) => c.code !== code.code,
+                          ),
+                          USER_EDIT,
+                        );
+                      }}
+                    >
                       <span className="font-mono">{code.code}</span>
                       {code.display && (
                         <span className="opacity-80"> - {code.display}</span>
                       )}
-                      <XIcon
-                        className="w-4 h-4 cursor-pointer"
-                        onClick={() => {
-                          form.setValue(
-                            `item.${index}.modifier`,
-                            (field.value ?? []).filter(
-                              (c) => c.code !== code.code,
-                            ),
-                            USER_EDIT,
-                          );
-                        }}
-                      />
-                    </Badge>
+                    </Chip>
                   ))}
                 {linkedImplants.map((implant) => (
-                  <Badge key={implant.code} className="flex gap-2">
+                  <Badge
+                    key={implant.code}
+                    className="max-w-full whitespace-normal"
+                  >
                     <span className="font-mono">{implant.code}</span>
                     {implant.display && (
                       <span className="opacity-80"> - {implant.display}</span>
@@ -3004,9 +2975,11 @@ function ItemTotalAmount({
   const factor = form.watch(`item.${index}.factor`);
   const total = unitPrice * (quantity || 1) * (factor || 1);
   return (
-    <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2">
+    <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/50 px-3 py-2">
       <span className="text-sm font-medium">Total amount</span>
-      <span className="text-sm font-semibold">₹{total.toFixed(2)}</span>
+      <span className="text-sm font-semibold tabular-nums">
+        ₹{total.toFixed(2)}
+      </span>
     </div>
   );
 }
@@ -3091,22 +3064,19 @@ function ItemAmountReferences({
   if (isDuplicateItem) {
     if (benefitLimit == null) return null;
     return (
-      <div className="rounded-md border bg-muted/30 p-3 space-y-1.5">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+      <div className="flex flex-col gap-2 rounded-md border bg-muted/50 p-3">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           Amount references
         </p>
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-foreground font-medium">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span className="flex min-w-0 flex-wrap items-center gap-2 font-medium">
               Benefit limit
-              <Badge
-                variant="secondary"
-                className="ml-2 text-[10px] px-1.5 py-0"
-              >
+              <Badge variant="secondary" size="xs">
                 Applied
               </Badge>
             </span>
-            <span className="font-medium text-foreground">
+            <span className="shrink-0 font-medium tabular-nums">
               ₹{benefitLimit.toFixed(2)}
             </span>
           </div>
@@ -3155,33 +3125,30 @@ function ItemAmountReferences({
   if (refs.length === 0) return null;
 
   return (
-    <div className="rounded-md border bg-muted/30 p-3 space-y-1.5">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+    <div className="flex flex-col gap-2 rounded-md border bg-muted/50 p-3">
+      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
         Amount references
       </p>
-      <div className="space-y-1">
+      <div className="flex flex-col gap-1">
         {refs.map((ref) => (
           <div
             key={ref.label}
-            className="flex items-center justify-between text-xs"
+            className="flex items-center justify-between gap-2 text-sm"
           >
             <span
               className={cn(
-                "text-muted-foreground",
-                ref.applied && "text-foreground font-medium",
+                "flex min-w-0 flex-wrap items-center gap-2 text-muted-foreground",
+                ref.applied && "font-medium text-foreground",
               )}
             >
               {ref.label}
               {ref.applied && (
-                <Badge
-                  variant="secondary"
-                  className="ml-2 text-[10px] px-1.5 py-0"
-                >
+                <Badge variant="secondary" size="xs">
                   Applied
                 </Badge>
               )}
             </span>
-            <span className="font-medium text-foreground">
+            <span className="shrink-0 font-medium tabular-nums">
               ₹{ref.value.toFixed(2)}
             </span>
           </div>
@@ -3194,9 +3161,11 @@ function ItemAmountReferences({
 function AddDiagnosisSection({
   form,
   index,
+  isItemLocked = false,
 }: {
   form: UseFormReturn<z.infer<typeof createClaimFormSchema>>;
   index: number;
+  isItemLocked?: boolean;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const diagnosisFields = form.watch("diagnosis") || [];
@@ -3273,32 +3242,36 @@ function AddDiagnosisSection({
   };
 
   return (
-    <div className="space-y-4">
-      <div
+    <Collapsible
+      open={isExpanded}
+      onOpenChange={setIsExpanded}
+      disabled={isItemLocked}
+      className="flex flex-col gap-3"
+    >
+      <CollapsibleTrigger
         className={cn(
-          "flex items-center justify-between cursor-pointer p-3 border rounded-lg hover:bg-muted/50",
+          "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted",
           hasSectionError && sectionErrorBorderClass,
         )}
-        onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex items-center space-x-2">
-          {isExpanded ? (
-            <ChevronDownIcon className="w-4 h-4" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4" />
-          )}
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              isExpanded && "rotate-90",
+            )}
+          />
           <span className="font-medium">
             Diagnoses
-            <span className="text-red-500 text-sm ml-0.5">*</span>
+            <span className="ml-0.5 text-destructive">*</span>
           </span>
           {!hasSectionError && itemSpecificDiagnoses.length > 0 && (
-            <Badge variant="secondary" className="ml-2">
-              {itemSpecificDiagnoses.length}
-            </Badge>
+            <Badge variant="secondary">{itemSpecificDiagnoses.length}</Badge>
           )}
           <SectionValidationBadges counts={diagnosisValidation} />
-        </div>
-      </div>
+        </span>
+      </CollapsibleTrigger>
 
       {(mandatoryDiagnosisFieldState.error?.message ||
         mandatoryDiagnosisField.value) && (
@@ -3310,8 +3283,8 @@ function AddDiagnosisSection({
         />
       )}
 
-      {isExpanded && (
-        <div className="space-y-4 pl-4">
+      <CollapsibleContent>
+        <div className="flex flex-col gap-3">
           {itemSpecificDiagnoses.map((diagnosis, diagnosisIndex) => {
             const mainDiagnosisIndex = diagnosisFields.findIndex(
               (d) => d.sequence === diagnosis.sequence,
@@ -3320,20 +3293,19 @@ function AddDiagnosisSection({
             return (
               <Card
                 key={diagnosisIndex}
+                size="sm"
                 className={cn(cardError && cardErrorBorderClass)}
               >
                 <CardHeader>
-                  <div className="flex justify-between items-center gap-2">
+                  <div className="flex flex-wrap items-start gap-x-2 gap-y-4">
                     <FormField
                       control={form.control}
                       name={`diagnosis.${mainDiagnosisIndex}.diagnosis_code`}
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5 w-full">
+                        <FormItem className="min-w-0 flex-1">
                           <FormLabel>
                             Diagnosis Code
-                            <span className="text-red-500 text-sm ml-0.5">
-                              *
-                            </span>
+                            <span className="-ml-1 text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
                             <ValuesetSelect
@@ -3354,7 +3326,7 @@ function AddDiagnosisSection({
                       control={form.control}
                       name={`diagnosis.${mainDiagnosisIndex}.on_admission`}
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5">
+                        <FormItem className="order-last w-full @md/card-header:order-none @md/card-header:w-44">
                           <FormLabel>On Admission</FormLabel>
                           <FormControl>
                             <Autocomplete
@@ -3378,7 +3350,8 @@ function AddDiagnosisSection({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
+                      aria-label="Remove diagnosis"
                       onClick={() => {
                         const currentDiagnoses =
                           form.getValues("diagnosis") || [];
@@ -3399,24 +3372,23 @@ function AddDiagnosisSection({
                             updatedSequences, USER_EDIT);
                         });
                       }}
-                      className="mt-6"
                     >
-                      <CircleMinusIcon className="h-6 w-6 text-danger-500" />
+                      <TrashIcon className="text-destructive" />
                     </Button>
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="flex flex-col gap-4">
                   <FormField
                     control={form.control}
                     name={`diagnosis.${mainDiagnosisIndex}.type`}
                     render={({ field }) => (
-                      <FormItem className="space-y-1.5">
+                      <FormItem>
                         <FormLabel>
                           Type
-                          <span className="text-red-500 text-sm ml-0.5">*</span>
+                          <span className="-ml-1 text-destructive">*</span>
                         </FormLabel>
                         <FormControl>
-                          <div className="grid gap-4">
+                          <div className="flex flex-col gap-2">
                             <ValuesetSelect
                               system="system-claim-diagnosis-type"
                               value={undefined}
@@ -3431,21 +3403,20 @@ function AddDiagnosisSection({
                               }}
                             />
 
-                            <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap gap-2 empty:hidden">
                               {field.value.map((code) => (
-                                <Badge key={code.code} className="flex gap-2">
+                                <Chip
+                                  key={code.code}
+                                  onClose={() => {
+                                    form.setValue(
+                                      `diagnosis.${mainDiagnosisIndex}.type`,
+                                      field.value.filter(
+                                        (c) => c.code !== code.code,
+                                      ), USER_EDIT);
+                                  }}
+                                >
                                   {code.display}
-                                  <XIcon
-                                    className="w-4 h-4 cursor-pointer"
-                                    onClick={() => {
-                                      form.setValue(
-                                        `diagnosis.${mainDiagnosisIndex}.type`,
-                                        field.value.filter(
-                                          (c) => c.code !== code.code,
-                                        ), USER_EDIT);
-                                    }}
-                                  />
-                                </Badge>
+                                </Chip>
                               ))}
                             </div>
                           </div>
@@ -3463,15 +3434,16 @@ function AddDiagnosisSection({
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            size="sm"
+            className="self-start"
             onClick={addNewDiagnosis}
           >
-            <PlusIcon className="w-5 h-5 mr-2" />
+            <PlusIcon />
             Add Diagnosis
           </Button>
         </div>
-      )}
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -3499,7 +3471,7 @@ function ProcedureCodeInput({
   }
 
   return (
-    <div className="space-y-1">
+    <div className="flex flex-col gap-1">
       {freeTextMode ? (
         <Input
           value={
@@ -3529,8 +3501,8 @@ function ProcedureCodeInput({
       <Button
         type="button"
         variant="link"
-        size="sm"
-        className="h-auto p-0 text-xs"
+        size="xs"
+        className="h-auto self-start p-0"
         onClick={() => {
           onChange(undefined);
           setFreeTextMode((prev) => !prev);
@@ -3547,11 +3519,13 @@ function AddProcedureSection({
   index,
   requireProcedure = false,
   allowFreeTextProcedure = false,
+  isItemLocked = false,
 }: {
   form: UseFormReturn<z.infer<typeof createClaimFormSchema>>;
   index: number;
   requireProcedure?: boolean;
   allowFreeTextProcedure?: boolean;
+  isItemLocked?: boolean;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const procedureFields = form.watch("procedure") || [];
@@ -3632,34 +3606,40 @@ function AddProcedureSection({
   };
 
   return (
-    <div className="space-y-4">
-      <div
+    <Collapsible
+      open={isExpanded}
+      onOpenChange={setIsExpanded}
+      disabled={isItemLocked}
+      className="flex flex-col gap-3"
+    >
+      <CollapsibleTrigger
         className={cn(
-          "flex items-center justify-between cursor-pointer p-3 border rounded-lg hover:bg-muted/50",
+          "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted",
           hasSectionError && sectionErrorBorderClass,
         )}
-        onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex items-center space-x-2">
-          {isExpanded ? (
-            <ChevronDownIcon className="w-4 h-4" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4" />
-          )}
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              isExpanded && "rotate-90",
+            )}
+          />
           <span className="font-medium">Procedures</span>
           {!hasSectionError && itemSpecificProcedures.length > 0 && (
-            <Badge variant="secondary" className="ml-2">
+            <Badge variant="secondary">
               {itemSpecificProcedures.length}
             </Badge>
           )}
           <SectionValidationBadges counts={procedureValidation} />
-        </div>
-      </div>
+        </span>
+      </CollapsibleTrigger>
 
       <SectionErrorMessage message={sectionErrorMessage} />
 
-      {isExpanded && (
-        <div className="space-y-4 pl-4">
+      <CollapsibleContent>
+        <div className="flex flex-col gap-3">
           {itemSpecificProcedures.map((procedure, procedureIndex) => {
             const mainProcedureIndex = procedureFields.findIndex(
               (p) => p.sequence === procedure.sequence,
@@ -3668,20 +3648,19 @@ function AddProcedureSection({
             return (
               <Card
                 key={procedureIndex}
+                size="sm"
                 className={cn(cardError && cardErrorBorderClass)}
               >
                 <CardHeader>
-                  <div className="flex justify-between items-start gap-2">
+                  <div className="flex flex-wrap items-start gap-x-2 gap-y-4">
                     <FormField
                       control={form.control}
                       name={`procedure.${mainProcedureIndex}.procedure_code`}
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5 w-full">
+                        <FormItem className="min-w-0 flex-1">
                           <FormLabel>
                             Procedure Code
-                            <span className="text-red-500 text-sm ml-0.5">
-                              *
-                            </span>
+                            <span className="-ml-1 text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
                             <ProcedureCodeInput
@@ -3704,7 +3683,7 @@ function AddProcedureSection({
                       control={form.control}
                       name={`procedure.${mainProcedureIndex}.date`}
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5">
+                        <FormItem className="order-last w-full @2xl/card-header:order-none @2xl/card-header:w-88">
                           <FormLabel>Date</FormLabel>
                           <FormControl>
                             <DateTimePicker
@@ -3718,7 +3697,6 @@ function AddProcedureSection({
                                   USER_EDIT,
                                 );
                               }}
-                              placeholder="Select date and time"
                             />
                           </FormControl>
                           <FormMessage />
@@ -3728,7 +3706,8 @@ function AddProcedureSection({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
+                      aria-label="Remove procedure"
                       onClick={() => {
                         const currentProcedures =
                           form.getValues("procedure") || [];
@@ -3755,21 +3734,20 @@ function AddProcedureSection({
                           );
                         });
                       }}
-                      className="mt-6"
                     >
-                      <CircleMinusIcon className="h-6 w-6 text-danger-500" />
+                      <TrashIcon className="text-destructive" />
                     </Button>
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="flex flex-col gap-4">
                   <FormField
                     control={form.control}
                     name={`procedure.${mainProcedureIndex}.type`}
                     render={({ field }) => (
-                      <FormItem className="space-y-1.5">
+                      <FormItem>
                         <FormLabel>Type</FormLabel>
                         <FormControl>
-                          <div className="grid gap-4">
+                          <div className="flex flex-col gap-2">
                             <ValuesetSelect
                               system="system-claim-procedure-type"
                               value={undefined}
@@ -3786,23 +3764,22 @@ function AddProcedureSection({
                               }}
                             />
 
-                            <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap gap-2 empty:hidden">
                               {field.value.map((code) => (
-                                <Badge key={code.code} className="flex gap-2">
+                                <Chip
+                                  key={code.code}
+                                  onClose={() => {
+                                    form.setValue(
+                                      `procedure.${mainProcedureIndex}.type`,
+                                      field.value.filter(
+                                        (c) => c.code !== code.code,
+                                      ),
+                                      USER_EDIT,
+                                    );
+                                  }}
+                                >
                                   {code.display}
-                                  <XIcon
-                                    className="w-4 h-4 cursor-pointer"
-                                    onClick={() => {
-                                      form.setValue(
-                                        `procedure.${mainProcedureIndex}.type`,
-                                        field.value.filter(
-                                          (c) => c.code !== code.code,
-                                        ),
-                                        USER_EDIT,
-                                      );
-                                    }}
-                                  />
-                                </Badge>
+                                </Chip>
                               ))}
                             </div>
                           </div>
@@ -3820,24 +3797,27 @@ function AddProcedureSection({
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            size="sm"
+            className="self-start"
             onClick={addNewProcedure}
           >
-            <PlusIcon className="w-5 h-5 mr-2" />
+            <PlusIcon />
             Add Procedure
           </Button>
         </div>
-      )}
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
 function AddCareTeamSection({
   form,
   index,
+  isItemLocked = false,
 }: {
   form: UseFormReturn<z.infer<typeof createClaimFormSchema>>;
   index: number;
+  isItemLocked?: boolean;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const careTeamFields = form.watch("care_team") || [];
@@ -3928,34 +3908,38 @@ function AddCareTeamSection({
   };
 
   return (
-    <div className="space-y-4">
-      <div
+    <Collapsible
+      open={isExpanded}
+      onOpenChange={setIsExpanded}
+      disabled={isItemLocked}
+      className="flex flex-col gap-3"
+    >
+      <CollapsibleTrigger
         className={cn(
-          "flex items-center justify-between cursor-pointer p-3 border rounded-lg hover:bg-muted/50",
+          "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted",
           hasSectionError && sectionErrorBorderClass,
         )}
-        onClick={() => {
-          setIsExpanded(!isExpanded);
-        }}
       >
-        <div className="flex items-center space-x-2">
-          {isExpanded ? (
-            <ChevronDownIcon className="w-4 h-4" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4" />
-          )}
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              isExpanded && "rotate-90",
+            )}
+          />
           <span className="font-medium">
             Care Team
-            <span className="text-red-500 text-sm ml-0.5">*</span>
+            <span className="ml-0.5 text-destructive">*</span>
           </span>
           {!hasSectionError && itemSpecificCareTeam.length > 0 && (
-            <Badge variant="secondary" className="ml-2">
+            <Badge variant="secondary">
               {itemSpecificCareTeam.length}
             </Badge>
           )}
           <SectionValidationBadges counts={careTeamValidation} />
-        </div>
-      </div>
+        </span>
+      </CollapsibleTrigger>
 
       {(mandatoryCareTeamFieldState.error?.message ||
         mandatoryCareTeamField.value) && (
@@ -3967,8 +3951,8 @@ function AddCareTeamSection({
         />
       )}
 
-      {isExpanded && (
-        <div className="space-y-4 pl-4">
+      <CollapsibleContent>
+        <div className="flex flex-col gap-3">
           {loading && <InlineLoading label="Loading facility users…" />}
 
           {itemSpecificCareTeam.map((member, memberIndex) => {
@@ -3979,20 +3963,19 @@ function AddCareTeamSection({
             return (
               <Card
                 key={memberIndex}
+                size="sm"
                 className={cn(cardError && cardErrorBorderClass)}
               >
                 <CardHeader>
-                  <div className="flex justify-between items-center gap-2">
+                  <div className="flex items-start gap-2">
                     <FormField
                       control={form.control}
                       name={`care_team.${mainMemberIndex}.provider`}
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5 w-full">
+                        <FormItem className="min-w-0 flex-1">
                           <FormLabel>
                             Provider
-                            <span className="text-red-500 text-sm ml-0.5">
-                              *
-                            </span>
+                            <span className="-ml-1 text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
                             <Autocomplete
@@ -4016,7 +3999,8 @@ function AddCareTeamSection({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
+                      aria-label="Remove care team member"
                       onClick={() => {
                         const currentCareTeam =
                           form.getValues("care_team") || [];
@@ -4037,19 +4021,18 @@ function AddCareTeamSection({
                             updatedSequences, USER_EDIT);
                         });
                       }}
-                      className="mt-6"
                     >
-                      <CircleMinusIcon className="h-6 w-6 text-danger-500" />
+                      <TrashIcon className="text-destructive" />
                     </Button>
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                <CardContent className="flex flex-col gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <FormField
                       control={form.control}
                       name={`care_team.${mainMemberIndex}.role`}
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5">
+                        <FormItem>
                           <FormLabel>Role</FormLabel>
                           <FormControl>
                             <ValuesetSelect
@@ -4071,10 +4054,10 @@ function AddCareTeamSection({
                       control={form.control}
                       name={`care_team.${mainMemberIndex}.responsible`}
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5">
+                        <FormItem>
                           <FormLabel>Responsible</FormLabel>
                           <FormControl>
-                            <div className="flex items-center space-x-2 h-9">
+                            <div className="flex min-h-12 items-center gap-2 md:min-h-10">
                               <Checkbox
                                 id={`responsible-${mainMemberIndex}`}
                                 checked={field.value || false}
@@ -4086,7 +4069,7 @@ function AddCareTeamSection({
                               />
                               <Label
                                 htmlFor={`responsible-${mainMemberIndex}`}
-                                className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                className="leading-normal font-normal"
                               >
                                 This provider is responsible for the care
                               </Label>
@@ -4106,15 +4089,16 @@ function AddCareTeamSection({
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            size="sm"
+            className="self-start"
             onClick={addNewCareTeamMember}
           >
-            <PlusIcon className="w-5 h-5 mr-2" />
+            <PlusIcon />
             Add Care Team Member
           </Button>
         </div>
-      )}
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -4125,6 +4109,7 @@ function AddSupportingInfoSection({
   coverageEligibilityRequest,
   claimUse,
   isResubmit,
+  isItemLocked = false,
 }: {
   form: UseFormReturn<z.infer<typeof createClaimFormSchema>>;
   index: number;
@@ -4132,6 +4117,7 @@ function AddSupportingInfoSection({
   coverageEligibilityRequest?: CoverageEligibilityRequest;
   claimUse: ClaimUseChoice | undefined;
   isResubmit?: boolean;
+  isItemLocked?: boolean;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const didAutoExpandRef = useRef(false);
@@ -4435,23 +4421,29 @@ function AddSupportingInfoSection({
   };
 
   return (
-    <div className="space-y-4">
-      <div
+    <Collapsible
+      open={isExpanded}
+      onOpenChange={setIsExpanded}
+      disabled={isItemLocked}
+      className="flex flex-col gap-3"
+    >
+      <CollapsibleTrigger
         className={cn(
-          "flex items-center justify-between cursor-pointer p-3 border rounded-lg hover:bg-muted/50",
+          "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted",
           hasSectionError && sectionErrorBorderClass,
         )}
-        onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex items-center space-x-2">
-          {isExpanded ? (
-            <ChevronDownIcon className="w-4 h-4" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4" />
-          )}
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              isExpanded && "rotate-90",
+            )}
+          />
           <span className="font-medium">Supporting Information</span>
           {!hasSectionError && itemSpecificSupportingInfo.length > 0 && (
-            <Badge variant="secondary" className="ml-2">
+            <Badge variant="secondary">
               {itemSpecificSupportingInfo.length}
             </Badge>
           )}
@@ -4461,8 +4453,8 @@ function AddSupportingInfoSection({
               `${count} doc${count > 1 ? "s" : ""} required`
             }
           />
-        </div>
-      </div>
+        </span>
+      </CollapsibleTrigger>
 
       {(mandatoryDocsFieldState.error?.message || mandatoryDocsField.value) && (
         <SectionErrorMessage
@@ -4474,14 +4466,14 @@ function AddSupportingInfoSection({
       )}
       <SectionErrorMessage message={supportingInfoCardsErrorMessage} />
 
-      {isExpanded && (
-        <div className="space-y-4 pl-4">
+      <CollapsibleContent>
+        <div className="flex flex-col gap-3">
           {requirementStatuses.length > 0 && (
-            <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            <div className="flex flex-col gap-2 rounded-md border bg-muted/50 p-3">
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Required Documents
               </p>
-              <div className="space-y-1.5">
+              <div className="divide-y divide-border rounded-md border bg-background">
                 {requirementStatuses.map(({ req, status }) => {
                   const label =
                     req.code.text ??
@@ -4494,22 +4486,23 @@ function AddSupportingInfoSection({
                   return (
                     <div
                       key={req.id}
-                      className={cn(
-                        "flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm",
-                        status === "satisfied" && "bg-green-50 text-green-800",
-                        status === "incomplete" && "bg-red-50 text-red-800",
-                        status === "missing" && "bg-red-50 text-red-800",
-                      )}
+                      className="flex min-h-13 items-center justify-between gap-3 px-3 py-2 text-sm"
                     >
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex min-w-0 items-center gap-2">
                         {status === "satisfied" ? (
-                          <CheckCircle2Icon className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
+                          <CheckCircle2Icon
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-green-600"
+                          />
                         ) : (
-                          <AlertCircleIcon className="w-3.5 h-3.5 text-red-600 flex-shrink-0" />
+                          <AlertCircleIcon
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-destructive"
+                          />
                         )}
                         <span className="truncate">
                           {label}{" "}
-                          <span className="opacity-60 text-xs">
+                          <span className="text-xs text-muted-foreground">
                             ({categoryLabel})
                           </span>
                         </span>
@@ -4519,20 +4512,20 @@ function AddSupportingInfoSection({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-6 text-xs px-2 shrink-0 border-red-300 bg-white hover:bg-red-50"
+                          className="shrink-0"
                           onClick={(e) => {
                             e.stopPropagation();
                             addSupportingInfoForRequirement(req);
                           }}
                         >
-                          <PlusIcon className="w-3 h-3 mr-0.5" />
+                          <PlusIcon />
                           Add
                         </Button>
                       )}
                       {status === "incomplete" && (
-                        <span className="text-xs text-red-600 shrink-0 font-medium">
+                        <Badge variant="destructive" className="shrink-0">
                           Upload required
-                        </span>
+                        </Badge>
                       )}
                     </div>
                   );
@@ -4542,11 +4535,11 @@ function AddSupportingInfoSection({
           )}
 
           {recommendedStatuses.length > 0 && (
-            <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            <div className="flex flex-col gap-2 rounded-md border bg-muted/50 p-3">
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Recommended Documents
               </p>
-              <div className="space-y-1.5">
+              <div className="divide-y divide-border rounded-md border bg-background">
                 {recommendedStatuses.map(({ req, status }) => {
                   const label =
                     req.code.text ??
@@ -4559,22 +4552,23 @@ function AddSupportingInfoSection({
                   return (
                     <div
                       key={req.id}
-                      className={cn(
-                        "flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm",
-                        status === "satisfied" && "bg-green-50 text-green-800",
-                        (status === "incomplete" || status === "missing") &&
-                          "bg-blue-50 text-blue-800",
-                      )}
+                      className="flex min-h-13 items-center justify-between gap-3 px-3 py-2 text-sm"
                     >
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex min-w-0 items-center gap-2">
                         {status === "satisfied" ? (
-                          <CheckCircle2Icon className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
+                          <CheckCircle2Icon
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-green-600"
+                          />
                         ) : (
-                          <AlertCircleIcon className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
+                          <AlertCircleIcon
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-blue-600"
+                          />
                         )}
                         <span className="truncate">
                           {label}{" "}
-                          <span className="opacity-60 text-xs">
+                          <span className="text-xs text-muted-foreground">
                             ({categoryLabel})
                           </span>
                         </span>
@@ -4584,20 +4578,20 @@ function AddSupportingInfoSection({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-6 text-xs px-2 shrink-0 border-blue-300 bg-white hover:bg-blue-50"
+                          className="shrink-0"
                           onClick={(e) => {
                             e.stopPropagation();
                             addSupportingInfoForRequirement(req);
                           }}
                         >
-                          <PlusIcon className="w-3 h-3 mr-0.5" />
+                          <PlusIcon />
                           Add
                         </Button>
                       )}
                       {status === "incomplete" && (
-                        <span className="text-xs text-blue-600 shrink-0 font-medium">
+                        <Badge variant="secondary" className="shrink-0">
                           Upload pending
-                        </span>
+                        </Badge>
                       )}
                     </div>
                   );
@@ -4622,6 +4616,7 @@ function AddSupportingInfoSection({
             return (
               <Card
                 key={infoIndex}
+                size="sm"
                 className={cn(
                   cardError && cardErrorBorderClass,
                   isLocked && "opacity-90",
@@ -4635,26 +4630,19 @@ function AddSupportingInfoSection({
                   )}
                 >
                   <CardHeader>
-                    <div className="flex justify-between items-center gap-2">
+                    <div className="flex flex-wrap items-start gap-2">
                       <FormField
                         control={form.control}
                         name={`supporting_info.${mainInfoIndex}.code`}
                         render={({ field }) => (
-                          <FormItem className="space-y-1.5 w-full">
+                          <FormItem className="min-w-0 flex-1 basis-40">
                             <FormLabel>
                               Code
-                              <span className="text-red-500 text-sm ml-0.5">
-                                *
-                              </span>
+                              <span className="-ml-1 text-destructive">*</span>
                               {matchingRequirement && (
                                 <Badge
-                                  variant="outline"
-                                  className={cn(
-                                    "ml-2 text-xs font-normal",
-                                    isRequiredDoc
-                                      ? "border-amber-400 text-amber-700"
-                                      : "border-blue-400 text-blue-700",
-                                  )}
+                                  variant={isRequiredDoc ? "amber" : "blue"}
+                                  size="sm"
                                 >
                                   {isRequiredDoc ? "Required" : "Recommended"}
                                 </Badge>
@@ -4669,7 +4657,6 @@ function AddSupportingInfoSection({
                                     ""
                                   }
                                   disabled
-                                  className="bg-muted"
                                 />
                               ) : (
                                 <Autocomplete
@@ -4701,18 +4688,16 @@ function AddSupportingInfoSection({
                         )}
                       />
                       {isLocked ? (
-                        <Badge
-                          variant="outline"
-                          className="mt-1 shrink-0 gap-1 border-muted-foreground/30 text-muted-foreground"
-                        >
-                          <LockIcon className="h-3 w-3" />
+                        <Badge variant="secondary" className="shrink-0">
+                          <LockIcon aria-hidden="true" />
                           {info._cyclic ? "Auto-added (cycle)" : "From previous claim"}
                         </Badge>
                       ) : (
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
+                          size="icon-sm"
+                          aria-label="Remove supporting information"
                           onClick={() => {
                             const currentSupportingInfo =
                               form.getValues("supporting_info") || [];
@@ -4740,20 +4725,19 @@ function AddSupportingInfoSection({
                               );
                             });
                           }}
-                          className="mt-1"
                         >
-                          <CircleMinusIcon className="h-6 w-6 text-danger-500" />
+                          <TrashIcon className="text-destructive" />
                         </Button>
                       )}
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                  <CardContent className="@container flex flex-col gap-4">
+                    <div className="grid gap-4 @2xl:grid-cols-2">
                       <FormField
                         control={form.control}
                         name={`supporting_info.${mainInfoIndex}.timing.start`}
                         render={({ field }) => (
-                          <FormItem className="space-y-1.5">
+                          <FormItem>
                             <FormLabel>Start Date</FormLabel>
                             <FormControl>
                               <DateTimePicker
@@ -4769,7 +4753,6 @@ function AddSupportingInfoSection({
                                     USER_EDIT,
                                   );
                                 }}
-                                placeholder="Select start date and time"
                               />
                             </FormControl>
                             <FormMessage />
@@ -4781,7 +4764,7 @@ function AddSupportingInfoSection({
                         control={form.control}
                         name={`supporting_info.${mainInfoIndex}.timing.end`}
                         render={({ field }) => (
-                          <FormItem className="space-y-1.5">
+                          <FormItem>
                             <FormLabel>End Date</FormLabel>
                             <FormControl>
                               <DateTimePicker
@@ -4797,7 +4780,6 @@ function AddSupportingInfoSection({
                                     USER_EDIT,
                                   );
                                 }}
-                                placeholder="Select end date and time"
                               />
                             </FormControl>
                             <FormMessage />
@@ -4810,12 +4792,10 @@ function AddSupportingInfoSection({
                       control={form.control}
                       name={`supporting_info.${mainInfoIndex}.category`}
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5">
+                        <FormItem>
                           <FormLabel>
                             Category
-                            <span className="text-red-500 text-sm ml-0.5">
-                              *
-                            </span>
+                            <span className="-ml-1 text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
                             {isRequiredDoc ? (
@@ -4826,7 +4806,6 @@ function AddSupportingInfoSection({
                                   ""
                                 }
                                 disabled
-                                className="bg-muted"
                               />
                             ) : (
                               <Autocomplete
@@ -4854,18 +4833,11 @@ function AddSupportingInfoSection({
                             )}
                           </FormControl>
                           {matchingRequirement && (
-                            <p
-                              className={cn(
-                                "text-xs",
-                                isRequiredDoc
-                                  ? "text-amber-600"
-                                  : "text-blue-600",
-                              )}
-                            >
+                            <FormDescription>
                               {isRequiredDoc
                                 ? "Required by insurance plan benefit"
                                 : "Recommended by insurance plan benefit"}
-                            </p>
+                            </FormDescription>
                           )}
                           <FormMessage />
                         </FormItem>
@@ -4880,7 +4852,7 @@ function AddSupportingInfoSection({
                           control={form.control}
                           name={`supporting_info.${mainInfoIndex}.value_string`}
                           render={({ field }) => (
-                            <FormItem className="space-y-1.5">
+                            <FormItem>
                               <FormLabel>Comment</FormLabel>
                               <FormControl>
                                 <Textarea
@@ -4893,7 +4865,7 @@ function AddSupportingInfoSection({
                                     );
                                   }}
                                   placeholder="Enter a comment"
-                                  className="min-h-[80px]"
+                                  className="min-h-20"
                                 />
                               </FormControl>
                               <FormMessage />
@@ -4918,15 +4890,16 @@ function AddSupportingInfoSection({
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            size="sm"
+            className="self-start"
             onClick={addNewSupportingInfo}
           >
-            <PlusIcon className="w-5 h-5 mr-2" />
+            <PlusIcon />
             Add Supporting Information
           </Button>
         </div>
-      )}
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -4994,102 +4967,94 @@ function SupportingInfoFileUpload({
       control={form.control}
       name={`supporting_info.${mainInfoIndex}.value_file`}
       render={() => (
-        <FormItem className="space-y-1.5">
+        <FormItem>
           <FormLabel>Value (Attachment)</FormLabel>
           <FormControl>
-            <div className="space-y-2">
+            <div className="flex flex-col items-start gap-2">
               {currentFile && (
-                <div className="flex items-center gap-3 p-3 border rounded-lg bg-gray-50/50">
-                  <div className="flex-shrink-0">
-                    {currentFile.type.includes("image") ? (
-                      <img
-                        src={URL.createObjectURL(currentFile)}
-                        alt={currentFile.name}
-                        className="h-12 w-12 rounded-md object-cover border"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-md bg-gray-200 border">
-                        <FileIcon className="h-6 w-6 text-gray-600" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900 truncate">
-                      {currentFile.name}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                <div className="flex w-full items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">
+                  {currentFile.type.includes("image") ? (
+                    <img
+                      src={URL.createObjectURL(currentFile)}
+                      alt={currentFile.name}
+                      className="size-10 shrink-0 rounded-md border object-cover"
+                    />
+                  ) : (
+                    <FileTextIcon
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{currentFile.name}</p>
+                    <p className="text-xs text-muted-foreground">
                       {(currentFile.size / 1024).toFixed(2)} KB
                     </p>
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
+                    aria-label="Remove attachment"
                     onClick={handleRemoveFile}
-                    className="flex-shrink-0 hover:bg-red-50 hover:text-red-600"
+                    className="shrink-0"
                   >
-                    <TrashIcon className="h-4 w-4" />
+                    <XIcon />
                   </Button>
                 </div>
               )}
 
               {!currentFile && attachmentPreviewUrl && (
-                <div className="flex items-center gap-3 p-3 border rounded-lg bg-gray-50/50">
-                  <div className="flex-shrink-0">
-                    {attachment?.content_type?.includes("image") ? (
-                      <img
-                        src={attachmentPreviewUrl}
-                        alt={attachment?.title || "attachment"}
-                        className="h-12 w-12 rounded-md object-cover border"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-md bg-gray-200 border">
-                        <FileIcon className="h-6 w-6 text-gray-600" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
+                <div className="flex w-full items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">
+                  {attachment?.content_type?.includes("image") ? (
+                    <img
+                      src={attachmentPreviewUrl}
+                      alt={attachment?.title || "attachment"}
+                      className="size-10 shrink-0 rounded-md border object-cover"
+                    />
+                  ) : (
+                    <FileTextIcon
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
                     <a
                       href={attachmentPreviewUrl}
                       target="_blank"
-                      rel="noreferrer"
-                      className="text-sm font-medium text-primary truncate hover:underline"
+                      rel="noopener noreferrer"
+                      className="block truncate text-sm font-medium text-primary underline underline-offset-2"
                     >
                       {attachment?.title || "Attachment"}
                     </a>
-                    <p className="text-xs text-gray-500 mt-0.5">Attachment</p>
+                    <p className="text-xs text-muted-foreground">Attachment</p>
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
+                    aria-label="Remove attachment"
                     onClick={handleRemoveFile}
-                    className="flex-shrink-0 hover:bg-red-50 hover:text-red-600"
+                    className="shrink-0"
                   >
-                    <TrashIcon className="h-4 w-4" />
+                    <XIcon />
                   </Button>
                 </div>
               )}
 
               {!currentFile && !attachmentPreviewUrl && (
-                <div className="relative">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="flex items-center justify-center w-full"
-                  >
-                    <Label className="button-size-default button-shape-square button-primary-default inline-flex h-min w-full cursor-pointer items-center justify-center gap-2 whitespace-pre font-medium outline-offset-1 transition-all duration-200 ease-in-out">
-                      <PaperclipIcon className="h-5 w-5" />
-                      <span>Add Attachment</span>
-                      <input
-                        type="file"
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                        onChange={handleFileChange}
-                        accept={ALLOWED_UPLOAD_ACCEPT}
-                      />
-                    </Label>
-                  </Button>
-                </div>
+                <Button asChild variant="outline" size="sm">
+                  <label className="cursor-pointer">
+                    <PaperclipIcon aria-hidden="true" />
+                    <span>Add Attachment</span>
+                    <input
+                      type="file"
+                      className="hidden"
+                      onChange={handleFileChange}
+                      accept={ALLOWED_UPLOAD_ACCEPT}
+                    />
+                  </label>
+                </Button>
               )}
             </div>
           </FormControl>

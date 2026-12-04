@@ -1,29 +1,29 @@
-import { Building2, Key, Plus, Settings } from "lucide-react";
+import { Building2Icon, KeyRoundIcon, PlusIcon, SettingsIcon } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { apis } from "@/apis";
+import { HostMenuItem } from "@/components/common/host-menu-item";
+import { NhcxScope } from "@/components/nhcx-scope";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
-import { cn, formatDate } from "@/lib/utils";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Spinner } from "@/components/ui/spinner";
+import { formatDate } from "@/lib/utils";
 import { Facility } from "@/types/facility";
-import { apis } from "@/apis";
-import { useState } from "react";
 
 interface ManageProviderProps {
   facility: Facility;
-  className?: string;
 }
 
-export default function ManageProvider({
-  facility,
-  className,
-}: ManageProviderProps) {
+export default function ManageProvider({ facility }: ManageProviderProps) {
   const [isOpen, setIsOpen] = useState(false);
   const queryClient = useQueryClient();
 
@@ -38,7 +38,7 @@ export default function ManageProvider({
       queryKey: ["healthFacility", facility.id],
       queryFn: () => apis.healthFacility.get(facility.id),
       enabled: !!facility.id,
-    }
+    },
   );
 
   const createProviderMutation = useMutation({
@@ -59,107 +59,91 @@ export default function ManageProvider({
   const isLoading = isProviderLoading || isHealthFacilityLoading;
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn(
-            "cursor-pointer font-semibold border border-gray-400",
-            className
-          )}
-          disabled={isOpen || !healthFacility}
-          loading={isLoading}
-        >
-          {provider ? (
-            <Settings className="h-4 w-4" />
+    <NhcxScope>
+      {/* A row in the host's "Configurations" menu. */}
+      <HostMenuItem
+        onClick={() => setIsOpen(true)}
+        disabled={isOpen || !healthFacility}
+        loading={isLoading}
+      >
+        {!isLoading &&
+          (provider ? (
+            <SettingsIcon className="text-muted-foreground" aria-hidden="true" />
           ) : (
-            <Plus className="h-4 w-4" />
-          )}
-          {provider ? "Manage Provider" : "Create Provider"}
-        </Button>
-      </DialogTrigger>
+            <PlusIcon className="text-muted-foreground" aria-hidden="true" />
+          ))}
+        {provider ? "Manage Provider" : "Create Provider"}
+      </HostMenuItem>
 
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Building2 className="h-5 w-5" />
-            Provider Management
-          </DialogTitle>
-          <DialogDescription>
-            Manage your healthcare provider registration and credentials
-          </DialogDescription>
-        </DialogHeader>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Provider Management</DialogTitle>
+            <DialogDescription>
+              Manage your healthcare provider registration and credentials
+            </DialogDescription>
+          </DialogHeader>
 
-        {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-500"></div>
-            <span className="ml-2">Loading provider information...</span>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {provider ? (
-              <div className="space-y-4">
-                <div className="p-4 border rounded-lg bg-green-50 border-green-200">
-                  <h3 className="font-medium text-green-900 mb-3">
-                    Provider Registered
-                  </h3>
-
-                  <div className="space-y-3 mb-4">
-                    <div>
-                      <label className="text-xs font-medium text-green-800">
-                        Participant Code
-                      </label>
-                      <p className="text-sm text-green-900 bg-green-100 p-2 rounded border">
-                        {provider.participant_code}
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-medium text-green-800">
-                        Registered On
-                      </label>
-                      <p className="text-sm text-green-900 bg-green-100 p-2 rounded border">
-                        {formatDate(provider.created_date)}
-                      </p>
-                    </div>
+          {isLoading ? (
+            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+              <Spinner className="size-5 text-primary" />
+              <span>Loading provider information...</span>
+            </div>
+          ) : provider ? (
+            <>
+              <div className="flex flex-col gap-3">
+                <h3 className="text-sm font-semibold">Provider Registered</h3>
+                <dl className="grid gap-3 rounded-lg border bg-muted/50 p-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">
+                      Participant Code
+                    </dt>
+                    <dd className="font-mono text-sm font-medium wrap-anywhere">
+                      {provider.participant_code}
+                    </dd>
                   </div>
-
-                  <Button
-                    onClick={() => updateProviderMutation.mutate()}
-                    disabled={updateProviderMutation.isPending}
-                    loading={updateProviderMutation.isPending}
-                    size="sm"
-                    className="w-full"
-                  >
-                    <Key className="h-4 w-4 mr-2" />
-                    Regenerate Keys
-                  </Button>
-                </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">
+                      Registered On
+                    </dt>
+                    <dd className="text-sm font-medium">
+                      {formatDate(provider.created_date)}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-            ) : (
-              <div className="text-center py-6">
-                <Building2 className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                <h3 className="font-medium text-gray-900 mb-2">
-                  No Provider Registered
-                </h3>
-                <p className="text-sm text-gray-600 mb-4">
-                  Create a provider registration to start processing insurance
-                  claims
-                </p>
+              <DialogFooter>
+                <Button
+                  onClick={() => updateProviderMutation.mutate()}
+                  loading={updateProviderMutation.isPending}
+                >
+                  {!updateProviderMutation.isPending && (
+                    <KeyRoundIcon aria-hidden="true" />
+                  )}
+                  Regenerate Keys
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <EmptyState
+              icon={<Building2Icon className="size-6 text-primary" />}
+              title="No Provider Registered"
+              description="Create a provider registration to start processing insurance claims"
+              action={
                 <Button
                   onClick={() => createProviderMutation.mutate()}
-                  disabled={createProviderMutation.isPending}
                   loading={createProviderMutation.isPending}
                 >
-                  <Plus className="h-4 w-4 mr-2" />
+                  {!createProviderMutation.isPending && (
+                    <PlusIcon aria-hidden="true" />
+                  )}
                   Create Provider
                 </Button>
-              </div>
-            )}
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </NhcxScope>
   );
 }

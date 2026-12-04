@@ -1,187 +1,84 @@
-"use client";
-
-import * as React from "react";
-
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-
-import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon } from "@radix-ui/react-icons";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { format } from "date-fns";
 
 interface DateTimePickerProps {
   value?: Date;
   onChange: (value: Date | undefined) => void;
-  placeholder?: string;
   disabled?: boolean;
+  /** `false` hides the time field and yields the picked date as is. */
   showTime?: boolean;
   hasError?: boolean;
   className?: string;
+  id?: string;
 }
 
+function formatTime(date: Date | undefined) {
+  if (!date) return "";
+  return `${date.getHours().toString().padStart(2, "0")}:${date
+    .getMinutes()
+    .toString()
+    .padStart(2, "0")}`;
+}
+
+/**
+ * A date picker with a time field beside it, as care_fe's
+ * `Common/DateTimePicker`. Values are `Date` objects, as the claim forms hold.
+ */
 export function DateTimePicker({
   value,
   onChange,
-  placeholder,
   disabled,
   showTime = true,
   hasError = false,
   className,
+  id,
 }: DateTimePickerProps) {
-  const [date, setDate] = React.useState<Date | undefined>(
-    value ? new Date(value) : undefined
-  );
-  const [isOpen, setIsOpen] = React.useState(false);
+  const current =
+    value && !isNaN(new Date(value).getTime()) ? new Date(value) : undefined;
 
-  React.useEffect(() => {
-    setDate(value ? new Date(value) : undefined);
-  }, [value]);
-
-  const displayFormat = showTime ? "dd/MM/yyyy hh:mm aa" : "dd/MM/yyyy";
-  const defaultPlaceholder = showTime
-    ? "dd/MM/yyyy hh:mm aa"
-    : "dd/MM/yyyy";
-
-  const hours = Array.from({ length: 12 }, (_, i) => i + 1);
-  const handleDateSelect = (selectedDate: Date | undefined) => {
-    if (selectedDate) {
-      setDate(selectedDate);
-      onChange(selectedDate);
+  const handleDateChange = (date: Date | undefined) => {
+    if (!date) {
+      onChange(undefined);
+      return;
     }
+    const next = new Date(date);
+    if (showTime) {
+      const time = current ?? new Date();
+      next.setHours(time.getHours(), time.getMinutes(), 0, 0);
+    }
+    onChange(next);
   };
 
-  const handleTimeChange = (
-    type: "hour" | "minute" | "ampm",
-    value: string
-  ) => {
-    if (date) {
-      const newDate = new Date(date);
-      if (type === "hour") {
-        newDate.setHours(
-          (parseInt(value) % 12) + (newDate.getHours() >= 12 ? 12 : 0)
-        );
-      } else if (type === "minute") {
-        newDate.setMinutes(parseInt(value));
-      } else if (type === "ampm") {
-        const currentHours = newDate.getHours();
-        newDate.setHours(
-          value === "PM" ? currentHours + 12 : currentHours - 12
-        );
-      }
-      setDate(newDate);
-      onChange(newDate);
-    }
+  const handleTimeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const [hours, minutes] = event.target.value.split(":").map(Number);
+    if (isNaN(hours) || isNaN(minutes)) return;
+    const next = current ? new Date(current) : new Date();
+    next.setHours(hours, minutes, 0, 0);
+    onChange(next);
   };
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          disabled={disabled}
-          className={cn(
-            "w-full justify-start text-left font-normal",
-            !date && "text-gray-500",
-            disabled && "cursor-not-allowed opacity-50",
-            hasError && "border-red-500",
-            className
-          )}
-        >
-          <CalendarIcon className="mr-2 h-4 w-4" />
-          {date ? (
-            <span className="truncate">{format(date, displayFormat)}</span>
-          ) : (
-            <span className="truncate">
-              {placeholder ?? defaultPlaceholder}
-            </span>
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0">
-        <div className="sm:flex">
-          <Calendar
-            mode="single"
-            selected={date}
-            onSelect={handleDateSelect}
-            initialFocus
-          />
-          {showTime && (
-            <div className="flex flex-col sm:flex-row sm:h-[300px] divide-y sm:divide-y-0 sm:divide-x">
-              <ScrollArea className="w-64 sm:w-auto">
-                <div className="flex sm:flex-col p-2">
-                  {hours.reverse().map((hour) => (
-                    <Button
-                      key={hour}
-                      size="icon"
-                      variant={
-                        date && date.getHours() % 12 === hour % 12
-                          ? "default"
-                          : "ghost"
-                      }
-                      className="sm:w-full shrink-0 aspect-square"
-                      onClick={() => handleTimeChange("hour", hour.toString())}
-                    >
-                      {hour}
-                    </Button>
-                  ))}
-                </div>
-                <ScrollBar orientation="horizontal" className="sm:hidden" />
-              </ScrollArea>
-              <ScrollArea className="w-64 sm:w-auto">
-                <div className="flex sm:flex-col p-2">
-                  {Array.from({ length: 12 }, (_, i) => i * 5).map(
-                    (minute) => (
-                      <Button
-                        key={minute}
-                        size="icon"
-                        variant={
-                          date && date.getMinutes() === minute
-                            ? "default"
-                            : "ghost"
-                        }
-                        className="sm:w-full shrink-0 aspect-square"
-                        onClick={() =>
-                          handleTimeChange("minute", minute.toString())
-                        }
-                      >
-                        {minute}
-                      </Button>
-                    )
-                  )}
-                </div>
-                <ScrollBar orientation="horizontal" className="sm:hidden" />
-              </ScrollArea>
-              <ScrollArea className="">
-                <div className="flex sm:flex-col p-2">
-                  {["AM", "PM"].map((ampm) => (
-                    <Button
-                      key={ampm}
-                      size="icon"
-                      variant={
-                        date &&
-                        ((ampm === "AM" && date.getHours() < 12) ||
-                          (ampm === "PM" && date.getHours() >= 12))
-                          ? "default"
-                          : "ghost"
-                      }
-                      className="sm:w-full shrink-0 aspect-square"
-                      onClick={() => handleTimeChange("ampm", ampm)}
-                    >
-                      {ampm}
-                    </Button>
-                  ))}
-                </div>
-              </ScrollArea>
-            </div>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+    <div className={cn("flex flex-col gap-2 sm:flex-row", className)}>
+      <DatePicker
+        date={current}
+        onChange={handleDateChange}
+        disablePicker={disabled}
+        // Only grow in the row layout: as a column item `flex-1` would
+        // collapse the trigger to the height of its text.
+        className={cn("sm:flex-1", hasError && "border-destructive")}
+      />
+      {showTime && (
+        <Input
+          id={id}
+          type="time"
+          aria-invalid={hasError || undefined}
+          className="sm:w-[140px]"
+          value={formatTime(current)}
+          onChange={handleTimeChange}
+          disabled={disabled || !current}
+        />
+      )}
+    </div>
   );
 }

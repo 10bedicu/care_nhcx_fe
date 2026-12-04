@@ -23,22 +23,26 @@ export const PayerQueryBanner: FC<PayerQueryBannerProps> = ({
       ? "Payer raised a query on this pre-authorisation"
       : "Payer raised a query on this claim";
   return (
-    <Alert className="border-amber-300 bg-amber-50 text-amber-900">
-      <MessageCircleQuestionIcon className="h-4 w-4 text-amber-600" />
-      <AlertTitle className="font-semibold">{title}</AlertTitle>
-      <AlertDescription className="space-y-2">
-        <p className="whitespace-pre-line leading-relaxed text-amber-900">
+    <Alert variant="warning">
+      <MessageCircleQuestionIcon aria-hidden="true" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription className="flex flex-col gap-2">
+        <div className="whitespace-pre-line wrap-anywhere">
           {message?.trim() ? message : FALLBACK_MESSAGE}
-        </p>
+        </div>
         {createdAt && (
-          <div className="flex items-center gap-1.5 text-xs text-amber-700">
-            <CalendarIcon className="h-3.5 w-3.5" />
+          <div className="flex items-center gap-1.5 text-xs">
+            {/* The Alert nudges every svg inside it down; only its leading icon should move. */}
+            <CalendarIcon
+              className="size-3.5 shrink-0 translate-y-0!"
+              aria-hidden="true"
+            />
             <span>Raised on {formatDate(createdAt)}</span>
           </div>
         )}
-        <p className="text-xs text-amber-800/80">
+        <div className="text-xs">
           Update the form below to address the query and resubmit.
-        </p>
+        </div>
       </AlertDescription>
     </Alert>
   );

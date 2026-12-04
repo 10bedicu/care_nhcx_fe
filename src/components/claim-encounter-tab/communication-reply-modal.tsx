@@ -1,30 +1,30 @@
-import { Card, CardContent, CardFooter } from "../ui/card";
 import {
   CornerUpRightIcon,
-  FileText,
+  FileTextIcon,
   MessageSquareReplyIcon,
   PaperclipIcon,
-  Send,
+  SendIcon,
   TextIcon,
-  X,
+  XIcon,
 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { FC, useState } from "react";
+import { FC, useRef, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { CommunicationRequest } from "@/types/communication";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Encounter } from "@/types/encounter";
 import { Input } from "../ui/input";
-import { Label } from "../ui/label";
 import { apis } from "@/apis";
 import { createCommunicationFormSchema } from "./create-communication-schema";
 import { toast } from "@/lib/utils";
@@ -41,6 +41,7 @@ const CommunicationReplyModal: FC<CommunicationReplyModalProps> = ({
   communicationRequest,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const { getStore } = useGlobalStore();
 
@@ -161,143 +162,131 @@ const CommunicationReplyModal: FC<CommunicationReplyModalProps> = ({
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <CornerUpRightIcon className="w-5 h-5" />
+          <CornerUpRightIcon aria-hidden="true" />
           Reply
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold">
-            Reply to Communication Request
-          </DialogTitle>
+          <DialogTitle>Reply to Communication Request</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Card className="h-[400px] flex flex-col">
-            <CardContent className="p-4 flex-1 overflow-y-auto">
-              <div className="flex flex-col gap-4">
-                {fields.length === 0 ? (
-                  <div className="text-center text-muted-foreground py-8">
-                    <MessageSquareReplyIcon className="w-12 h-12 mx-auto mb-2 text-muted-foreground/50" />
-                    <p>No messages yet. Start typing to add your reply.</p>
-                  </div>
-                ) : (
-                  fields.map((field, index) => {
-                    const message = form.watch(
-                      `payload.${index}.content_string`
-                    );
-                    const file = form.watch(`payload.${index}.content_file`);
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="flex flex-col gap-4"
+        >
+          <div className="flex h-72 flex-col">
+            {fields.length === 0 ? (
+              <EmptyState
+                icon={
+                  <MessageSquareReplyIcon
+                    className="size-6 text-primary"
+                    aria-hidden="true"
+                  />
+                }
+                title="No messages yet."
+                description="Start typing to add your reply."
+              />
+            ) : (
+              <div className="flex flex-1 flex-col gap-2 overflow-y-auto rounded-lg border bg-muted/50 p-3">
+                {fields.map((field, index) => {
+                  const message = form.watch(`payload.${index}.content_string`);
+                  const file = form.watch(`payload.${index}.content_file`);
 
-                    return (
-                      <div key={field.id} className="flex justify-end">
-                        {message && (
-                          <div className="px-4 pb-2">
-                            <div className="p-2 bg-secondary border border-secondary-foreground/20 rounded-lg">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center space-x-2">
-                                  <div>
-                                    <TextIcon className="w-4 h-4 text-primary" />
-                                  </div>
-                                  <span className="text-sm text-foreground">
-                                    {message}
-                                  </span>
-                                </div>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => removeMessage(index)}
-                                  className="text-destructive hover:text-destructive h-6 w-6 p-0"
-                                >
-                                  <X className="w-3 h-3" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
+                  return (
+                    <div
+                      key={field.id}
+                      className="flex flex-col items-end gap-2"
+                    >
+                      {message && (
+                        <div className="flex max-w-full items-center gap-2 rounded-lg border bg-card py-1 pr-1 pl-3">
+                          <TextIcon
+                            className="size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 text-sm wrap-anywhere">
+                            {message}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-destructive hover:text-destructive"
+                            aria-label="Remove message"
+                            onClick={() => removeMessage(index)}
+                          >
+                            <XIcon aria-hidden="true" />
+                          </Button>
+                        </div>
+                      )}
 
-                        {file && (
-                          <div className="px-4 pb-2">
-                            <div className="p-2 bg-secondary border border-secondary-foreground/20 rounded-lg">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center space-x-2">
-                                  <div>
-                                    <FileText className="w-4 h-4 text-primary" />
-                                  </div>
-                                  <span className="text-sm text-foreground">
-                                    {file.name}
-                                  </span>
-                                  <Badge
-                                    variant="secondary"
-                                    className="text-xs"
-                                  >
-                                    {(file.size / 1024).toFixed(1)} KB
-                                  </Badge>
-                                </div>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => removeMessage(index)}
-                                  className="text-destructive hover:text-destructive h-6 w-6 p-0"
-                                >
-                                  <X className="w-3 h-3" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
+                      {file && (
+                        <div className="flex max-w-full items-center gap-2 rounded-lg border bg-card py-1 pr-1 pl-3">
+                          <FileTextIcon
+                            className="size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 text-sm wrap-anywhere">
+                            {file.name}
+                          </span>
+                          <Badge variant="secondary" size="sm">
+                            {(file.size / 1024).toFixed(1)} KB
+                          </Badge>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-destructive hover:text-destructive"
+                            aria-label="Remove attachment"
+                            onClick={() => removeMessage(index)}
+                          >
+                            <XIcon aria-hidden="true" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            </CardContent>
+            )}
+          </div>
 
-            <CardFooter>
-              <form className="relative w-full flex items-center gap-2">
-                <Input
-                  id="message"
-                  placeholder="Type your message..."
-                  className="flex-1 pr-20"
-                  autoComplete="off"
-                  onKeyPress={handleKeyPress}
-                />
-                <div className="flex items-center space-x-1">
-                  <div className="relative">
-                    <Label className="transition-all duration-200 ease-in-out">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon"
-                        className="cursor-pointer"
-                      >
-                        <PaperclipIcon className="h-5 w-5" />
-                        <input
-                          type="file"
-                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                          onChange={handleFileSelect}
-                          accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.json"
-                        />
-                      </Button>
-                    </Label>
-                  </div>
-                </div>
-              </form>
-            </CardFooter>
-          </Card>
+          <div className="flex items-center gap-2">
+            <Input
+              id="message"
+              placeholder="Type your message..."
+              className="flex-1"
+              autoComplete="off"
+              onKeyPress={handleKeyPress}
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              onChange={handleFileSelect}
+              accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.json"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Attach file"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <PaperclipIcon aria-hidden="true" />
+            </Button>
+          </div>
 
-          <div className="flex justify-end space-x-2 pt-4">
+          <DialogFooter>
             <Button
               type="submit"
-              className="flex items-center space-x-2"
               disabled={fields.length === 0 || isSubmitting}
               loading={isSubmitting}
             >
-              <Send className="w-4 h-4" />
+              {!isSubmitting && <SendIcon aria-hidden="true" />}
               <span>Send Reply</span>
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

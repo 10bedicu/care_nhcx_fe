@@ -7,18 +7,24 @@ import { Condition, ConditionCategory } from "@/types/condition";
 import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useFormState } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useQueryParams } from "raviger";
+import {
+  HrefLink,
+  encounterClaimsPath,
+  useNavigate,
+  useQueryParams,
+} from "@/lib/router";
 
-import { AlertCircleIcon } from "lucide-react";
+import { AlertCircleIcon, ArrowLeftIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CoverageEligibilityRequestInsuranceSection } from "./coverage-eligibility-request-insurance-section";
 import { CoverageEligibilityRequestItemSection } from "./coverage-eligibility-request-item-section";
 import { CoverageEligibilityRequestOtherSection } from "./coverage-eligibility-request-other-section";
 import { Form } from "@/components/ui/form";
 import { GlobalStoreProvider } from "@/hooks/use-global-store";
+import { RootFormStateSubscription } from "@/components/common/root-form-state-subscription";
 import { InsurancePlanDetailsPanel } from "../insurance-plan-details-panel";
 import { FormPrefillSkeleton } from "@/components/common/form-prefill-skeleton";
-import { Separator } from "../ui/separator";
+import { NhcxScope } from "@/components/nhcx-scope";
 import { apis } from "@/apis";
 import { createCoverageEligibilityRequestFormSchema } from "./schema";
 import { normalizeImplantItemsFromPrefill } from "@/lib/benefit-item-validation";
@@ -309,68 +315,64 @@ const CreateCoverageEligibilityRequestPage: FC<
   }
 
   return (
-    <GlobalStoreProvider
-      initialStore={{
-        encounterId,
-        patientId,
-        facilityId,
-      }}
-    >
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-medium">
-              {lockedPurpose === "auth-requirements"
-                ? "Check Auth Requirements"
-                : lockedPurpose === "validation"
-                  ? "Check Coverage Balance"
-                  : lockedPurpose === "discovery"
-                    ? "Coverage Discovery"
-                    : lockedPurpose === "benefits"
-                      ? "Benefits Check"
-                      : "Check Coverage Eligibility"}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {lockedPurpose === "auth-requirements"
-                ? "Discover what documents and questionnaires are required for pre-authorisation."
-                : lockedPurpose === "validation"
-                  ? "Confirm the policy is active and check the available wallet balance."
-                  : "Check the coverage eligibility for the patient."}
-            </p>
+    <NhcxScope>
+      <GlobalStoreProvider
+        initialStore={{
+          encounterId,
+          patientId,
+          facilityId,
+        }}
+      >
+        <div className="flex flex-col gap-6 py-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-2xl leading-tight font-bold">
+                {lockedPurpose === "auth-requirements"
+                  ? "Check Auth Requirements"
+                  : lockedPurpose === "validation"
+                    ? "Check Coverage Balance"
+                    : lockedPurpose === "discovery"
+                      ? "Coverage Discovery"
+                      : lockedPurpose === "benefits"
+                        ? "Benefits Check"
+                        : "Check Coverage Eligibility"}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {lockedPurpose === "auth-requirements"
+                  ? "Discover what documents and questionnaires are required for pre-authorisation."
+                  : lockedPurpose === "validation"
+                    ? "Confirm the policy is active and check the available wallet balance."
+                    : "Check the coverage eligibility for the patient."}
+              </p>
+            </div>
+            <Button variant="outline" asChild>
+              <HrefLink
+                href={encounterClaimsPath(facilityId, patientId, encounterId)}
+              >
+                <ArrowLeftIcon />
+                Back to Encounter
+              </HrefLink>
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              navigate(
-                `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
-              );
-            }}
-          >
-            Back to Encounter
-          </Button>
-        </div>
-        <Separator />
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            {isFormPrefillLoading ? (
-              <FormPrefillSkeleton />
-            ) : (
-              <Form {...form}>
-                <form
-                  onSubmit={form.handleSubmit(onSubmit)}
-                  className="space-y-8"
-                >
-                  <CoverageEligibilityRequestInsuranceSection
-                    form={form}
-                    readOnly={
-                      lockedPurpose !== null && lockedPurpose !== "validation"
-                    }
-                  />
-                  <Separator />
-                  {lockedPurpose !== "validation" && (
-                    <>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="min-w-0 lg:col-span-2">
+              {isFormPrefillLoading ? (
+                <FormPrefillSkeleton />
+              ) : (
+                <Form {...form}>
+                  <form
+                    onSubmit={form.handleSubmit(onSubmit)}
+                    className="flex flex-col gap-8"
+                  >
+                    <RootFormStateSubscription form={form} />
+                    <CoverageEligibilityRequestInsuranceSection
+                      form={form}
+                      readOnly={
+                        lockedPurpose !== null && lockedPurpose !== "validation"
+                      }
+                    />
+                    {lockedPurpose !== "validation" && (
                       <CoverageEligibilityRequestItemSection
                         key={`cer-items-${prefillNonce}`}
                         form={form}
@@ -383,60 +385,60 @@ const CreateCoverageEligibilityRequestPage: FC<
                           isEnhancementMode ? prefilledItemSequences : undefined
                         }
                       />
-                      <Separator />
-                    </>
-                  )}
-                  <CoverageEligibilityRequestOtherSection
-                    form={form}
-                    lockedPurpose={lockedPurpose}
-                  />
-                  <Separator />
+                    )}
+                    <CoverageEligibilityRequestOtherSection
+                      form={form}
+                      lockedPurpose={lockedPurpose}
+                    />
 
-                  {isUnchangedPrefill && (
-                    <Alert
-                      variant="destructive"
-                      className="flex items-center gap-2"
-                    >
-                      <AlertCircleIcon className="h-4 w-4" />
-                      <AlertDescription>
-                        No changes noted. Please update the form before
-                        submitting.
-                      </AlertDescription>
-                    </Alert>
-                  )}
+                    <div className="flex flex-col gap-4">
+                      {isUnchangedPrefill && (
+                        <Alert variant="destructive">
+                          <AlertCircleIcon aria-hidden="true" />
+                          <AlertDescription>
+                            No changes noted. Please update the form before
+                            submitting.
+                          </AlertDescription>
+                        </Alert>
+                      )}
 
-                  <Button
-                    className="w-full"
-                    size="lg"
-                    type="submit"
-                    loading={isSubmitting}
-                    disabled={
-                      isUnchangedPrefill || isFormPrefillLoading || !isValid
-                    }
-                  >
-                    {lockedPurpose === "auth-requirements"
-                      ? "Check Auth Requirements"
-                      : lockedPurpose === "validation"
-                        ? "Check Coverage Balance"
-                        : lockedPurpose === "discovery"
-                          ? "Discover Coverage"
-                          : lockedPurpose === "benefits"
-                            ? "Check Benefits"
-                            : "Check Coverage Eligibility"}
-                  </Button>
-                </form>
-              </Form>
-            )}
-          </div>
+                      <div className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+                        <Button
+                          className="w-full sm:w-auto"
+                          type="submit"
+                          loading={isSubmitting}
+                          disabled={
+                            isUnchangedPrefill ||
+                            isFormPrefillLoading ||
+                            !isValid
+                          }
+                        >
+                          {lockedPurpose === "auth-requirements"
+                            ? "Check Auth Requirements"
+                            : lockedPurpose === "validation"
+                              ? "Check Coverage Balance"
+                              : lockedPurpose === "discovery"
+                                ? "Discover Coverage"
+                                : lockedPurpose === "benefits"
+                                  ? "Check Benefits"
+                                  : "Check Coverage Eligibility"}
+                        </Button>
+                      </div>
+                    </div>
+                  </form>
+                </Form>
+              )}
+            </div>
 
-          <div className="lg:col-span-1">
-            <InsurancePlanDetailsPanel
-              selectedInsurances={form.watch("insurance") || []}
-            />
+            <div className="min-w-0 lg:col-span-1">
+              <InsurancePlanDetailsPanel
+                selectedInsurances={form.watch("insurance") || []}
+              />
+            </div>
           </div>
         </div>
-      </div>
-    </GlobalStoreProvider>
+      </GlobalStoreProvider>
+    </NhcxScope>
   );
 };
 
