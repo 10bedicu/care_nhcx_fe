@@ -36,6 +36,7 @@ import { Patient } from "@/types/patient";
 import { PaymentNotice } from "@/types/payment";
 import { Policy } from "@/types/policy";
 import { Provider } from "@/types/provider";
+import { Questionnaire } from "@/types/questionnaire";
 import { QuestionnaireResponse } from "@/types/questionnaire_response";
 import { Task } from "@/types/task";
 import { User } from "@/types/user";
@@ -279,6 +280,14 @@ export const apis = {
     }) => {
       return await request<PaginatedResponse<FileUploadModel>>(
         `/api/v1/files/` + queryString(query),
+      );
+    },
+  },
+
+  questionnaire: {
+    list: async (query?: { slug?: string; limit?: number; offset?: number }) => {
+      return await request<PaginatedResponse<Questionnaire>>(
+        `/api/v1/questionnaire/` + queryString(query),
       );
     },
   },
