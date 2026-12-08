@@ -2830,15 +2830,10 @@ function ItemValidationEffects({
       return;
     }
 
-    const quantity = Math.max(Number(quantityValue) || 1, 1);
-    const ceAllowedPerUnit = ceAllowed != null ? ceAllowed / quantity : null;
-    const preAuthApprovedPerUnit =
-      preAuthApproved != null ? preAuthApproved / quantity : null;
-
     if (isUnspecifiedAlone) {
       const payerDerived = isResubmit
-        ? (ceAllowedPerUnit ?? preAuthApprovedPerUnit)
-        : (preAuthApprovedPerUnit ?? ceAllowedPerUnit);
+        ? (ceAllowed ?? preAuthApproved)
+        : (preAuthApproved ?? ceAllowed);
       if (payerDerived == null) return;
       form.setValue(`item.${index}.unit_price`, payerDerived, {
         shouldDirty: false,
@@ -2853,8 +2848,8 @@ function ItemValidationEffects({
     const derived = isDuplicateItem
       ? (benefitLimit ?? 0)
       : isResubmit
-        ? (ceAllowedPerUnit ?? preAuthApprovedPerUnit ?? benefitLimit ?? 0)
-        : (preAuthApprovedPerUnit ?? ceAllowedPerUnit ?? benefitLimit ?? 0);
+        ? (ceAllowed ?? preAuthApproved ?? benefitLimit ?? 0)
+        : (preAuthApproved ?? ceAllowed ?? benefitLimit ?? 0);
     form.setValue(`item.${index}.unit_price`, derived, { shouldDirty: false });
     form.setValue(`item.${index}._amount_cap_error`, undefined, {
       shouldDirty: false,
@@ -2871,7 +2866,6 @@ function ItemValidationEffects({
     isItemDisabled,
     isUnspecifiedAlone,
     productCode,
-    quantityValue,
   ]);
 
   useEffect(() => {
