@@ -76,6 +76,8 @@ const CreateCoverageEligibilityRequestPage: FC<
   //     validation applies.
   //   - "resubmit": resubmitting -> enhancement validation skipped and the
   //     resubmit intent is carried through to the claim form.
+  //   - "retry": resending a coverage eligibility request that failed. The
+  //     prefilled request may be submitted unchanged.
   //   - undefined: initial / cancelled / pre-approval building -> no enhancement
   //     validation.
   // Enhancement and resubmit are mutually exclusive, so a single enum models them.
@@ -85,6 +87,7 @@ const CreateCoverageEligibilityRequestPage: FC<
   );
   const isResubmitMode = ceMode === "resubmit";
   const isEnhancementMode = ceMode === "enhancement";
+  const isRetryMode = ceMode === "retry";
 
   const initialPurpose: CoverageEligibilityRequestPurposeChoice[] = useMemo(
     () => (lockedPurpose ? [lockedPurpose] : ["validation"]),
@@ -109,7 +112,8 @@ const CreateCoverageEligibilityRequestPage: FC<
   const { isDirty, isValid } = useFormState({ control: form.control });
   const [hasLinkedCePrefill, setHasLinkedCePrefill] = useState(false);
   const [prefillNonce, setPrefillNonce] = useState(0);
-  const isUnchangedPrefill = hasLinkedCePrefill && !isDirty;
+  const isUnchangedPrefill =
+    hasLinkedCePrefill && !isDirty && !isRetryMode;
 
   const isAuthRequirements = lockedPurpose === "auth-requirements";
 
@@ -338,11 +342,13 @@ const CreateCoverageEligibilityRequestPage: FC<
                         : "Check Coverage Eligibility"}
               </h2>
               <p className="text-sm text-muted-foreground">
-                {lockedPurpose === "auth-requirements"
-                  ? "Discover what documents and questionnaires are required for pre-authorisation."
-                  : lockedPurpose === "validation"
-                    ? "Confirm the policy is active and check the available wallet balance."
-                    : "Check the coverage eligibility for the patient."}
+                {isRetryMode
+                  ? "The previous request failed. Review the details and submit again."
+                  : lockedPurpose === "auth-requirements"
+                    ? "Discover what documents and questionnaires are required for pre-authorisation."
+                    : lockedPurpose === "validation"
+                      ? "Confirm the policy is active and check the available wallet balance."
+                      : "Check the coverage eligibility for the patient."}
               </p>
             </div>
             <Button variant="outline" asChild>
@@ -413,15 +419,17 @@ const CreateCoverageEligibilityRequestPage: FC<
                             !isValid
                           }
                         >
-                          {lockedPurpose === "auth-requirements"
-                            ? "Check Auth Requirements"
-                            : lockedPurpose === "validation"
-                              ? "Check Coverage Balance"
-                              : lockedPurpose === "discovery"
-                                ? "Discover Coverage"
-                                : lockedPurpose === "benefits"
-                                  ? "Check Benefits"
-                                  : "Check Coverage Eligibility"}
+                          {isRetryMode
+                            ? "Retry Submission"
+                            : lockedPurpose === "auth-requirements"
+                              ? "Check Auth Requirements"
+                              : lockedPurpose === "validation"
+                                ? "Check Coverage Balance"
+                                : lockedPurpose === "discovery"
+                                  ? "Discover Coverage"
+                                  : lockedPurpose === "benefits"
+                                    ? "Check Benefits"
+                                    : "Check Coverage Eligibility"}
                         </Button>
                       </div>
                     </div>

@@ -59,7 +59,10 @@ import { Claim } from "@/types/claim";
 import ClaimCard from "../claim-encounter-tab/claim-card";
 import { Coding } from "@/types/base";
 import CoverageEligibilityCard from "../coverage-encounter-tab/coverage-eligibility-card";
-import { CoverageEligibilityRequest } from "@/types/coverage_eligibility";
+import {
+  CoverageEligibilityRequest,
+  CoverageEligibilityRequestPurposeChoice,
+} from "@/types/coverage_eligibility";
 import { DemographicCheck } from "./demographics";
 import { EncounterStatus } from "@/types/encounter";
 import { HrefLink } from "@/lib/router";
@@ -264,6 +267,33 @@ function MoreActionsMenu({ items }: { items: MenuItem[] }) {
   );
 }
 
+function coverageRetryPurpose(
+  request: CoverageEligibilityRequest,
+): CoverageEligibilityRequestPurposeChoice {
+  if (hasValidationPurpose(request)) return "validation";
+  if (hasAuthRequirementsPurpose(request)) return "auth-requirements";
+  return request.purpose[0] ?? "validation";
+}
+
+function buildCoverageNewUrl({
+  purpose,
+  coverageEligibilityId,
+  mode,
+}: {
+  purpose: CoverageEligibilityRequestPurposeChoice;
+  coverageEligibilityId?: string;
+  mode?: "retry";
+}): string {
+  const params = new URLSearchParams({ purpose });
+  if (coverageEligibilityId) {
+    params.set("coverage_eligibility", coverageEligibilityId);
+  }
+  if (mode) {
+    params.set("mode", mode);
+  }
+  return `coverages/new?${params.toString()}`;
+}
+
 function buildClaimNewUrl({
   use,
   coverageEligibilityId,
@@ -380,8 +410,44 @@ export const CoverageEligibilityTimelineCard: FC<
     );
   }
 
+  const retryAction = (
+    <ActionButton
+      to={buildCoverageNewUrl({
+        purpose: coverageRetryPurpose(request),
+        coverageEligibilityId: request.id,
+        mode: "retry",
+      })}
+      label="Retry Again"
+      icon={<RotateCwIcon />}
+    />
+  );
+
+  const submitAction = (
+    <ActionButton
+      label={submitMutation.isPending ? "Submitting…" : "Submit to Payer"}
+      icon={<SendIcon />}
+      onClick={() => submitMutation.mutate(request.id)}
+      disabled={submitMutation.isPending}
+    />
+  );
+
   if (isCurrent) {
-    if (isValidation) {
+    const notDispatched = request.dispatch_status === "pending";
+    const dispatchFailed = request.dispatch_status === "error" && !response;
+
+    if (notDispatched) {
+      footerActions = submitAction;
+    } else if (dispatchFailed) {
+      headerBanner = (
+        <ResponseErrorBanner
+          message={
+            request.dispatch_error ||
+            "Failed to submit to the payer. Please try resubmitting."
+          }
+        />
+      );
+      footerActions = retryAction;
+    } else if (isValidation) {
       if (
         validationOutcome?.kind === "ok" &&
         afterCeValidationSatisfied &&
@@ -395,52 +461,20 @@ export const CoverageEligibilityTimelineCard: FC<
           />
         );
       } else if (validationOutcome?.kind === "pending") {
-        if (request.dispatch_status === "error") {
-          headerBanner = (
-            <ResponseErrorBanner
-              message={
-                request.dispatch_error ||
-                "Failed to submit to the payer. Please try resubmitting."
-              }
-            />
-          );
-        } else if (request.dispatch_status === "pending") {
-          footerActions = (
-            <ActionButton
-              label={
-                submitMutation.isPending ? "Submitting…" : "Submit to Payer"
-              }
-              icon={<SendIcon />}
-              onClick={() => submitMutation.mutate(request.id)}
-              disabled={submitMutation.isPending}
-            />
-          );
-        } else {
-          headerBanner = (
-            <PendingResponseBanner message="Waiting for the payer to confirm policy status and wallet balance. Next steps appear once the response arrives." />
-          );
-        }
+        headerBanner = (
+          <PendingResponseBanner message="Waiting for the payer to confirm policy status and wallet balance. Next steps appear once the response arrives." />
+        );
       } else if (validationOutcome?.kind === "error") {
         headerBanner = (
           <ResponseErrorBanner message="The payer responded with an error. Try running coverage validation again." />
         );
+        footerActions = retryAction;
       }
     } else if (isAuthRequirements) {
       if (!response) {
-        if (request.dispatch_status === "error") {
-          headerBanner = (
-            <ResponseErrorBanner
-              message={
-                request.dispatch_error ||
-                "Failed to submit to the payer. Please try resubmitting."
-              }
-            />
-          );
-        } else {
-          headerBanner = (
-            <PendingResponseBanner message="Waiting for the payer to return the documents and questionnaires required for pre-authorisation." />
-          );
-        }
+        headerBanner = (
+          <PendingResponseBanner message="Waiting for the payer to return the documents and questionnaires required for pre-authorisation." />
+        );
       } else if (response.outcome === "complete") {
         footerActions = (
           <>
@@ -468,12 +502,18 @@ export const CoverageEligibilityTimelineCard: FC<
         headerBanner = (
           <ResponseErrorBanner message="The payer could not return the auth requirements. Try again or contact the payer." />
         );
+        footerActions = retryAction;
       } else {
         // queued / partial — still waiting for finalised data
         headerBanner = (
           <PendingResponseBanner message="The payer is still preparing the auth requirements response." />
         );
       }
+    } else if (response?.outcome === "error") {
+      headerBanner = (
+        <ResponseErrorBanner message="The payer responded with an error. Try the coverage eligibility check again." />
+      );
+      footerActions = retryAction;
     }
   }
 
