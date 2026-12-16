@@ -1209,6 +1209,13 @@ const CreateClaimPage: FC<CreateClaimPageProps> = ({
         `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/claims`,
       );
     },
+    onError: (error) => {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Failed to submit claim",
+      );
+    },
   });
 
   const { mutate: createClaim, isPending: createClaimIsPending } = useMutation({
@@ -1221,6 +1228,13 @@ const CreateClaimPage: FC<CreateClaimPageProps> = ({
         resubmit: canManuallyResubmit && submitMode === "resubmit",
       });
       queryClient.invalidateQueries({ queryKey: ["claims", encounterId] });
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Failed to create claim",
+      );
     },
   });
 

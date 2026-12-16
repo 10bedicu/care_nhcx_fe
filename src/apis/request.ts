@@ -1,5 +1,24 @@
 const CARE_ACCESS_TOKEN_LOCAL_STORAGE_KEY = "care_access_token";
 
+function messageFromBody(data: unknown): string {
+  if (typeof data === "string") {
+    return data;
+  }
+  if (!data || typeof data !== "object") {
+    return "";
+  }
+
+  const body = data as { detail?: unknown; errors?: { msg?: unknown }[] };
+  if (typeof body.detail === "string" && body.detail) {
+    return body.detail;
+  }
+
+  return (body.errors ?? [])
+    .map((error) => (typeof error?.msg === "string" ? error.msg : ""))
+    .filter(Boolean)
+    .join(" ");
+}
+
 export class APIError extends Error {
   message: string;
   data: unknown;
@@ -50,7 +69,7 @@ export async function request<Response>(
     }
 
     throw new APIError(
-      (data.detail ?? JSON.stringify(data)) || "Something went wrong",
+      messageFromBody(data) || "Something went wrong",
       data,
       response.status
     );
