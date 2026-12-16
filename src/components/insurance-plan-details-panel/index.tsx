@@ -68,6 +68,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { apis } from "@/apis";
+import { useDebounce } from "@/hooks/use-debounce";
 import { usePolicyInsurancePlan } from "@/hooks/use-plan-id";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -735,25 +736,17 @@ interface BenefitBrowserProps {
 
 const BenefitBrowser: FC<BenefitBrowserProps> = ({ planId, tierId }) => {
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 400);
   const [offset, setOffset] = useState(0);
+  const [pagedSearch, setPagedSearch] = useState(debouncedSearch);
   const [selectedBenefitId, setSelectedBenefitId] = useState<string | null>(
     null
   );
 
-  const handleSearch = (value: string) => {
-    setSearch(value);
-    clearTimeout(
-      (window as { _benefitSearchTimer?: ReturnType<typeof setTimeout> })
-        ._benefitSearchTimer
-    );
-    (
-      window as { _benefitSearchTimer?: ReturnType<typeof setTimeout> }
-    )._benefitSearchTimer = setTimeout(() => {
-      setDebouncedSearch(value);
-      setOffset(0);
-    }, 400);
-  };
+  if (pagedSearch !== debouncedSearch) {
+    setPagedSearch(debouncedSearch);
+    setOffset(0);
+  }
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: [
@@ -786,10 +779,10 @@ const BenefitBrowser: FC<BenefitBrowserProps> = ({ planId, tierId }) => {
         </InputGroupAddon>
         <InputGroupInput
           value={search}
-          onChange={(e) => handleSearch(e.target.value)}
+          onChange={(e) => setSearch(e.target.value)}
           placeholder="Search procedures…"
         />
-        {isFetching && (
+        {(isFetching || search !== debouncedSearch) && (
           <InputGroupAddon align="inline-end">
             <Spinner />
           </InputGroupAddon>

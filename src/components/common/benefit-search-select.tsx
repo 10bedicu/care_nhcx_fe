@@ -5,6 +5,7 @@ import { Badge } from "../ui/badge";
 import { Coding } from "@/types/base";
 import { InsurancePlanBenefit } from "@/types/insurance_plan";
 import { apis } from "@/apis";
+import { useDebounce } from "@/hooks/use-debounce";
 import { useQuery } from "@tanstack/react-query";
 
 type BenefitSearchSelectProps = {
@@ -90,16 +91,17 @@ export default function BenefitSearchSelect({
   disabled,
 }: BenefitSearchSelectProps) {
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 400);
 
   const byId = useRef<Map<string, InsurancePlanBenefit>>(new Map());
   const byCode = useRef<Map<string, InsurancePlanBenefit>>(new Map());
 
   const { data, isFetching } = useQuery({
-    queryKey: ["insurancePlanBenefit", "list", insurancePlanId, search],
+    queryKey: ["insurancePlanBenefit", "list", insurancePlanId, debouncedSearch],
     queryFn: () =>
       apis.insurancePlanBenefit.list({
         insurance_plan: insurancePlanId!,
-        ...(search ? { q: search } : {}),
+        ...(debouncedSearch ? { q: debouncedSearch } : {}),
         limit: 20,
       }),
     enabled: Boolean(insurancePlanId),
@@ -194,7 +196,9 @@ export default function BenefitSearchSelect({
       noOptionsMessage={
         insurancePlanId ? "No procedures found" : "Select an insurance to search procedures"
       }
-      isLoading={Boolean(insurancePlanId) && isFetching}
+      isLoading={
+        Boolean(insurancePlanId) && (isFetching || search !== debouncedSearch)
+      }
     />
   );
 }

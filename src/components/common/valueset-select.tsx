@@ -1,6 +1,7 @@
 import Autocomplete from "../ui/autocomplete";
 import { Coding } from "@/types/base";
 import { apis } from "@/apis";
+import { useDebounce } from "@/hooks/use-debounce";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -20,10 +21,12 @@ export default function ValuesetSelect({
   disabled,
 }: ValuesetSelectProps) {
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 400);
 
   const { data: valueset, isFetching } = useQuery({
-    queryKey: ["valueset", system, "expand", count, search],
-    queryFn: () => apis.valueset.expand(system, { count, search }),
+    queryKey: ["valueset", system, "expand", count, debouncedSearch],
+    queryFn: () =>
+      apis.valueset.expand(system, { count, search: debouncedSearch }),
   });
 
   const options =
@@ -51,7 +54,7 @@ export default function ValuesetSelect({
       }}
       onSearch={setSearch}
       disabled={disabled}
-      isLoading={isFetching}
+      isLoading={isFetching || search !== debouncedSearch}
     />
   );
 }
