@@ -68,6 +68,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { apis } from "@/apis";
+import { usePolicyInsurancePlan } from "@/hooks/use-plan-id";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useGlobalStore } from "@/hooks/use-global-store";
@@ -877,20 +878,7 @@ const InsurancePlanTabContent: FC<InsurancePlanTabContentProps> = ({
   const { getStore } = useGlobalStore();
   const [selectedTierId, setSelectedTierId] = useState<string | null>(null);
 
-  const {
-    data: listData,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ["insurancePlan", "list", policy.sno],
-    queryFn: () =>
-      apis.insurancePlan.list({
-        identifier_value: "100155-IN2910001986", // FIXME: replace with policy.sno
-      }),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const plan: InsurancePlan | undefined = listData?.results?.[0];
+  const { plan, isLoading, error } = usePolicyInsurancePlan(policy);
 
   const refreshMutation = useMutation({
     mutationFn: () =>

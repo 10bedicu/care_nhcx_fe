@@ -6,6 +6,7 @@ import { Claim, ClaimUseChoice } from "@/types/claim";
 import { Encounter } from "@/types/encounter";
 import { encounterServicedPeriod } from "@/lib/prefill";
 import { apis } from "@/apis";
+import { usePolicyInsurancePlan } from "@/hooks/use-plan-id";
 import { createClaimFormSchema } from "./schema";
 import {
   LAMA_DAMA_PROCEDURE_BENEFIT_CODE,
@@ -47,17 +48,7 @@ export const LamaDamaFlowController: FC<LamaDamaFlowControllerProps> = ({
     selectedInsurances?.find((insurance) => insurance.focal)?.policy ??
     selectedInsurances?.[0]?.policy;
 
-  const { data: planListData } = useQuery({
-    queryKey: ["insurancePlan", "list", focalPolicy?.sno],
-    queryFn: () =>
-      apis.insurancePlan.list({
-        identifier_value: "100155-IN2910001986", // FIXME: replace with focalPolicy!.sno
-      }),
-    enabled: Boolean(focalPolicy?.sno),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const planId = planListData?.results?.[0]?.id ?? null;
+  const { planId } = usePolicyInsurancePlan(focalPolicy);
 
   const { data: lm100Benefit } = useQuery({
     queryKey: [

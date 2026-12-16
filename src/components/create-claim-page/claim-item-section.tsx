@@ -99,6 +99,7 @@ import { SupportingInfoValueControls } from "./supporting-info-value-controls";
 import { Textarea } from "../ui/textarea";
 import ValuesetSelect from "../common/valueset-select";
 import { apis } from "@/apis";
+import { usePolicyInsurancePlan } from "@/hooks/use-plan-id";
 import {
   ALLOWED_UPLOAD_ACCEPT,
   ALLOWED_UPLOAD_LABEL,
@@ -1522,17 +1523,8 @@ export function ClaimItemSection({
     selectedInsurances?.find((i) => i.focal)?.policy ??
     selectedInsurances?.[0]?.policy;
 
-  const { data: planListData, isLoading: isPlanLoading } = useQuery({
-    queryKey: ["insurancePlan", "list", focalPolicy?.sno],
-    queryFn: () =>
-      apis.insurancePlan.list({
-        identifier_value: "100155-IN2910001986", // FIXME: replace with focalPolicy!.sno
-      }),
-    enabled: Boolean(focalPolicy?.sno),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const planId = planListData?.results?.[0]?.id ?? null;
+  const { planId, isLoading: isPlanLoading } =
+    usePolicyInsurancePlan(focalPolicy);
   const watchedItems = form.watch("item");
   const claimUse = form.watch("use");
 
@@ -1622,7 +1614,7 @@ export function ClaimItemSection({
         </div>
       </div>
 
-      {focalPolicy?.sno && isPlanLoading && (
+      {focalPolicy?.productid && isPlanLoading && (
         <div className="rounded-md border bg-muted/50 px-3 py-2">
           <InlineLoading label="Loading insurance plan details for procedure search…" />
         </div>

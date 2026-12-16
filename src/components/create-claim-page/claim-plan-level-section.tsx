@@ -56,6 +56,7 @@ import { InlineLoading } from "@/components/common/loading-spinner";
 import { Input } from "@/components/ui/input";
 import { QuestionnaireResponseCard, QuestionnaireRequirementRow } from "./claim-questionnaire-section";
 import { apis } from "@/apis";
+import { usePolicyInsurancePlan } from "@/hooks/use-plan-id";
 import {
   ALLOWED_UPLOAD_ACCEPT,
   ALLOWED_UPLOAD_LABEL,
@@ -101,17 +102,8 @@ function usePlanId(
     selectedInsurances?.find((i) => i.focal)?.policy ??
     selectedInsurances?.[0]?.policy;
 
-  const { data: planListData } = useQuery({
-    queryKey: ["insurancePlan", "list", focalPolicy?.sno],
-    queryFn: () =>
-      apis.insurancePlan.list({
-        identifier_value: "100155-IN2910001986", // FIXME: replace with focalPolicy!.sno
-      }),
-    enabled: Boolean(focalPolicy?.sno),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  return planListData?.results?.[0]?.id ?? null;
+  const { planId } = usePolicyInsurancePlan(focalPolicy);
+  return planId;
 }
 
 function useCELeftover({

@@ -598,6 +598,8 @@ export const apis = {
       name?: string;
       status?: string;
       identifier_value?: string;
+      product_id?: string;
+      facility?: string;
       ordering?: string;
     }) => {
       return await request<PaginatedResponse<InsurancePlan>>(
